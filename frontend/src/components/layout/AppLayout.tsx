@@ -12,6 +12,7 @@ import {
   X,
   ScanLine,
   UserCheck,
+  User as UserIcon,
 } from 'lucide-react'
 import type { User } from '@/types'
 import { notificationsApi } from '@/api/client'
@@ -39,6 +40,7 @@ export function AppLayout({
 }: AppLayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(externalUnreadCount ?? 0)
+  const [showLogoutModal, setShowLogoutModal] = useState(false)
 
   const isResponsable = user.role === 'responsable'
   const isAgent = user.role === 'agent'
@@ -84,8 +86,43 @@ export function AppLayout({
     setDrawerOpen(false)
   }
 
+  function handleTriggerLogout() {
+    setShowLogoutModal(true)
+  }
+
+  function handleConfirmLogout() {
+    setShowLogoutModal(false)
+    onLogout()
+  }
+
   return (
     <div className="min-h-screen bg-[var(--bg)] flex flex-col">
+      {/* MODAL DE CONFIRMATION DE DÉCONNEXION */}
+      {showLogoutModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-[14px] bg-white p-6 shadow-xl border border-[var(--border)]">
+            <h3 className="text-[17px] font-semibold text-[var(--text)]">Confirmation de déconnexion</h3>
+            <p className="mt-2 text-[14px] text-[var(--text-2)] leading-relaxed">
+              Êtes-vous certain de vouloir vous déconnecter de votre session <strong className="text-[var(--text)]">{user.identifiant}</strong> ?
+            </p>
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                onClick={() => setShowLogoutModal(false)}
+                className="rounded-[var(--radius)] border border-[var(--border)] bg-white px-4 py-2 text-[13px] font-medium text-[var(--text-2)] hover:bg-[var(--bg)] transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleConfirmLogout}
+                className="rounded-[var(--radius)] bg-[var(--danger)] px-4 py-2 text-[13px] font-medium text-white hover:opacity-90 transition-opacity"
+              >
+                Oui, me déconnecter
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* SIDEBAR DESKTOP POUR LE RESPONSABLE */}
       {isResponsable && (
         <aside className="fixed bottom-0 left-0 top-0 z-30 hidden w-64 flex-col border-r border-[var(--border)] bg-white lg:flex">
@@ -160,7 +197,7 @@ export function AppLayout({
                 </div>
               </div>
               <button
-                onClick={onLogout}
+                onClick={handleTriggerLogout}
                 className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] text-[var(--text-2)] hover:bg-[var(--bg)] hover:text-[var(--danger)] transition-colors"
                 title="Déconnexion"
               >
@@ -257,7 +294,7 @@ export function AppLayout({
                   </div>
                 </div>
                 <button
-                  onClick={onLogout}
+                  onClick={handleTriggerLogout}
                   className="flex h-9 w-9 items-center justify-center rounded-[var(--radius)] text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors"
                   title="Déconnexion"
                 >
@@ -328,42 +365,26 @@ export function AppLayout({
               <span className="hidden xs:inline">{online ? 'Connecté' : 'Hors ligne'}</span>
             </span>
 
-            {/* Bouton de déconnexion VISIBLE PARTOUT Y COMPRIS SUR MOBILE */}
+            {/* BOUTON DÉCONNEXION / PROFIL : Sur mobile -> icône Utilisateur ouvrant le tiroir/confirmation ; Sur desktop -> déconnexion avec confirmation */}
             <button
-              onClick={onLogout}
+              onClick={handleTriggerLogout}
               className="flex items-center gap-1.5 rounded-[var(--radius)] border border-[var(--border)] bg-white px-2.5 py-1.5 text-[13px] font-medium text-[var(--text-2)] hover:text-[var(--danger)] hover:border-[var(--danger)]/30 transition-colors shrink-0"
-              title="Se déconnecter"
+              title="Profil & Déconnexion"
             >
-              <LogOut size={15} />
-              <span className="hidden sm:inline">Déconnexion</span>
+              {/* Sur mobile, icône Utilisateur conformément à la consigne */}
+              <span className="sm:hidden flex items-center gap-1">
+                <UserIcon size={16} />
+              </span>
+              {/* Sur desktop, icône LogOut classique */}
+              <span className="hidden sm:inline-flex items-center gap-1.5">
+                <LogOut size={15} />
+                <span>Déconnexion</span>
+              </span>
             </button>
           </div>
         </header>
 
-        {/* Barre d'onglets mobile pour responsable avec défilement fluide */}
-        {isResponsable && (
-          <div className="sticky top-[64px] z-10 flex overflow-x-auto no-scrollbar border-b border-[var(--border)] bg-white px-2 lg:hidden">
-            {navItems.map((item) => {
-              const active = currentTab === item.id
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleSelectTab(item.id)}
-                  className={`flex shrink-0 items-center gap-1.5 px-4 py-3 text-[13px] font-medium border-b-2 whitespace-nowrap transition-colors ${
-                    active
-                      ? 'border-[var(--accent)] text-[var(--accent)]'
-                      : 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  <item.icon size={15} />
-                  <span>{item.label}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Zone de contenu responsive */}
+        {/* Zone de contenu responsive (la barre d'onglets mobile a été retirée pour laisser place exclusive au tiroir burger propre) */}
         <main className="flex-1 p-4 sm:p-8 max-w-[1280px] w-full mx-auto">
           {children}
         </main>

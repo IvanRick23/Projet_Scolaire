@@ -47,7 +47,15 @@ export function ResponsableDashboardView({
   }
 
   async function loadAllData() {
-    setLoading(true)
+    // Restaurer le cache hors-ligne s'il existe
+    const cachedEleves = localStorage.getItem('schoollogs_cache_eleves')
+    const cachedPassages = localStorage.getItem('schoollogs_cache_passages')
+    const cachedAnomalies = localStorage.getItem('schoollogs_cache_anomalies')
+    if (cachedEleves) try { setEleves(JSON.parse(cachedEleves)) } catch (e) {}
+    if (cachedPassages) try { setPassages(JSON.parse(cachedPassages)) } catch (e) {}
+    if (cachedAnomalies) try { setAnomalies(JSON.parse(cachedAnomalies)) } catch (e) {}
+
+    setLoading(false)
     try {
       const [elevesData, passagesData, anomaliesData, paramsData] = await Promise.all([
         responsableApi.getEleves(),
@@ -58,10 +66,15 @@ export function ResponsableDashboardView({
       setEleves(elevesData)
       setPassages(passagesData)
       setAnomalies(anomaliesData)
+      localStorage.setItem('schoollogs_cache_eleves', JSON.stringify(elevesData))
+      localStorage.setItem('schoollogs_cache_passages', JSON.stringify(passagesData))
+      localStorage.setItem('schoollogs_cache_anomalies', JSON.stringify(anomaliesData))
       if (paramsData) setParametres(paramsData)
       loadSynthese(selectedClasse)
     } catch (err: any) {
-      showToast(`Erreur : ${err.message}`)
+      if (!cachedEleves) {
+        showToast(`Données locales indisponibles : ${err.message}`)
+      }
     } finally {
       setLoading(false)
     }
@@ -277,7 +290,8 @@ export function ResponsableDashboardView({
                   <thead>
                     <tr>
                       <th>Heure</th>
-                      <th>Point</th>
+                      <th>Élève</th>
+                      <th>Point de contrôle</th>
                       <th>Statut</th>
                       <th className="hidden sm:table-cell">Contrôle horloge</th>
                     </tr>
@@ -290,7 +304,10 @@ export function ResponsableDashboardView({
                           <td className="mono text-[13px] sm:text-[14px] font-medium text-[var(--text)]">
                             {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                           </td>
-                          <td className="text-[13px] sm:text-[14px]">Point #{p.point_id}</td>
+                          <td className="text-[13px] sm:text-[14px] font-medium text-[var(--text)]">
+                            {p.eleve_nom || 'Élève'}
+                          </td>
+                          <td className="text-[13px] sm:text-[14px]">{p.point_libelle || `Point #${p.point_id}`}</td>
                           <td>
                             <Pill tone={p.statut === 'accepte' ? 'ok' : 'danger'}>
                               {p.statut === 'accepte' ? 'Validé' : `Rejeté`}
@@ -414,11 +431,11 @@ export function ResponsableDashboardView({
                         {a.type.replace(/_/g, ' ')}
                       </p>
                       <p className="mt-0.5 text-[12px] sm:text-[13px] text-[var(--text-2)]">
-                        Élève #{a.eleve_id} {a.point_id && `· Point #${a.point_id}`} · Date : {a.date_locale}
+                        {a.eleve_nom || `Élève #${a.eleve_id}`} {a.point_libelle ? `· ${a.point_libelle}` : a.point_id ? `· Point #${a.point_id}` : ''} · Date : {a.date_locale}
                       </p>
                     </div>
                     <Pill tone={a.etat === 'resolue' ? 'ok' : 'warn'}>
-                      {a.etat === 'resolue' ? 'Résolue' : 'À examiner'}
+                      {a.etat === 'resolue' ? 'Justifiée / Résolue' : a.date_locale < todayStr ? 'Absence non justifiée' : 'À examiner'}
                     </Pill>
                   </div>
                 ))}

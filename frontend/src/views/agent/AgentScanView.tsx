@@ -47,18 +47,33 @@ export function AgentScanView() {
       }
     }
 
+    const savedPoints = localStorage.getItem('schoollogs_points_cache')
+    if (savedPoints) {
+      try {
+        const pts = JSON.parse(savedPoints)
+        if (pts.length > 0) {
+          setPoints(pts)
+          setSelectedPointId(pts[0].id)
+        }
+      } catch (e) {}
+    }
+
     agentApi
       .getPoints()
       .then((data) => {
         setPoints(data)
+        localStorage.setItem('schoollogs_points_cache', JSON.stringify(data))
         if (data.length > 0) setSelectedPointId(data[0].id)
       })
       .catch(() => {
-        setPoints([
-          { id: 1, etablissement: 'Lycée Leclerc', libelle: 'Portail Entrée', type: 'portail_entree' },
-          { id: 2, etablissement: 'Lycée Leclerc', libelle: 'Portail Sortie', type: 'portail_sortie' },
-        ])
-        setSelectedPointId(1)
+        if (!savedPoints) {
+          const fallback = [
+            { id: 1, etablissement: 'Lycée Leclerc', libelle: 'Portail Entrée', type: 'portail_entree' as const },
+            { id: 2, etablissement: 'Lycée Leclerc', libelle: 'Portail Sortie', type: 'portail_sortie' as const },
+          ]
+          setPoints(fallback)
+          setSelectedPointId(1)
+        }
       })
 
     return () => {

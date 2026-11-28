@@ -1,6 +1,9 @@
 import pytest
 from datetime import datetime, timezone
-from app.domain.badge_code import build_code, parse_code, verify_signature, check_freshness
+from app.domain.badge_code import (
+    build_code, parse_code, verify_signature, check_freshness,
+    build_totp_6digits, verify_totp_6digits
+)
 from app.domain.clock import compute_skew, correct, is_suspect
 from app.domain.windows import applies_today, in_window, window_closed
 from app.domain.anomalies import evaluate_passage_anomalies
@@ -20,11 +23,23 @@ def test_badge_code_generation_and_verification():
     # Faux secret
     assert verify_signature(code, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff") is False
 
+def test_totp_6digits_generation_and_verification():
+    secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    ts = 1700000000
+    code_6d = build_totp_6digits(secret, ts, time_step=10)
+    assert len(code_6d) == 6
+    assert code_6d.isdigit()
+
+    # Valide dans le time_step (10s)
+    assert verify_totp_6digits(code_6d, secret, ts + 4, time_step=10, window=1) is True
+    # Invalide avec un mauvais secret
+    assert verify_totp_6digits(code_6d, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", ts, time_step=10) is False
+
 def test_badge_code_freshness():
     iat = 1700000000
-    assert check_freshness(iat, 1700000030, validity_seconds=60) is True
-    assert check_freshness(iat, 1700000065, validity_seconds=60) is False
-    assert check_freshness(iat, 1699999930, validity_seconds=60) is False
+    assert check_freshness(iat, 1700000015, validity_seconds=25) is True
+    assert check_freshness(iat, 1700000035, validity_seconds=25) is False
+    assert check_freshness(iat, 1699999930, validity_seconds=25) is False
 
 def test_clock_skew_and_correction():
     server_now = datetime(2026, 11, 28, 12, 0, 0, tzinfo=timezone.utc)

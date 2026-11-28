@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.security.deps import require_role, get_current_user, get_owned_student
 from app.models.entities import ParentEleve, Passage, Anomalie, Badge, Eleve
-from app.domain.badge_code import build_code
+from app.domain.badge_code import build_code, build_totp_6digits
 from app.config import settings
 
 router = APIRouter(tags=["Espace Parent"])
@@ -94,12 +94,15 @@ def get_badge_code_for_display(
 
     now_ts = int(time.time())
     code = build_code(badge.public_id, badge.secret, now_ts)
-    valable_jusqu_a = now_ts + settings.CODE_VALIDITY_SECONDS
+    code_court = build_totp_6digits(badge.secret, now_ts, time_step=10)
+    valable_jusqu_a = now_ts + 25
 
     return {
         "eleve_id": eleve.id,
         "public_id": badge.public_id,
         "code": code,
+        "code_court": code_court,
         "valable_jusqu_a": valable_jusqu_a,
-        "validite_secondes": settings.CODE_VALIDITY_SECONDS
+        "validite_secondes": 25,
+        "validite_code_court": 10
     }

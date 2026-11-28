@@ -26,16 +26,28 @@ export function ParentDashboardView() {
   const [errorMsg, setErrorMsg] = useState('')
 
   useEffect(() => {
+    const cachedEnfants = localStorage.getItem('schoollogs_cache_enfants')
+    if (cachedEnfants) {
+      try {
+        const parsed = JSON.parse(cachedEnfants)
+        setEnfants(parsed)
+        if (parsed.length > 0) selectChild(parsed[0])
+      } catch (e) {}
+    }
+
     parentApi
       .getEnfants()
       .then((data) => {
         setEnfants(data)
+        localStorage.setItem('schoollogs_cache_enfants', JSON.stringify(data))
         if (data.length > 0) {
           selectChild(data[0])
         }
       })
       .catch((err) => {
-        setErrorMsg(err.message || 'Impossible de charger vos enfants.')
+        if (!cachedEnfants) {
+          setErrorMsg(err.message || 'Impossible de charger vos enfants.')
+        }
       })
       .finally(() => setLoading(false))
   }, [])
@@ -46,13 +58,26 @@ export function ParentDashboardView() {
     setBadgeCode(null)
     setBadgeError(null)
 
+    const cacheKey = `schoollogs_cache_enf_${enfant.id}`
+    const cachedData = localStorage.getItem(cacheKey)
+    if (cachedData) {
+      try {
+        const d = JSON.parse(cachedData)
+        setPassages(d.passages || [])
+        setAnomalies(d.anomalies || [])
+      } catch (e) {}
+    }
+
     Promise.all([parentApi.getPassages(enfant.id), parentApi.getAnomalies(enfant.id)])
       .then(([passData, anomData]) => {
         setPassages(passData)
         setAnomalies(anomData)
+        localStorage.setItem(cacheKey, JSON.stringify({ passages: passData, anomalies: anomData }))
       })
       .catch((err) => {
-        setErrorMsg(err.message || 'Erreur lors du chargement des données.')
+        if (!cachedData) {
+          setErrorMsg(err.message || 'Erreur lors du chargement des données.')
+        }
       })
   }
 
@@ -76,7 +101,7 @@ export function ParentDashboardView() {
     }
 
     fetchCode()
-    const interval = setInterval(fetchCode, 30000)
+    const interval = setInterval(fetchCode, 10000)
     const countdown = setInterval(() => {
       setSecondsRemaining((sec) => (sec > 0 ? sec - 1 : 0))
     }, 1000)
@@ -165,19 +190,22 @@ export function ParentDashboardView() {
                   </div>
 
                   {/* Code texte de secours si la caméra de l'agent est défectueuse */}
-                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-center">
-                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)] mb-1">
-                      Code de secours (saisie manuelle si caméra défectueuse)
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+                      Code de secours (6 chiffres · renouvelé toutes les 10s)
                     </p>
-                    <p className="mono font-semibold text-[13px] text-[var(--text)] select-all break-all">
-                      {badgeCode.code}
+                    <p className="mono font-bold text-[24px] tracking-[0.25em] text-[var(--accent)] select-all">
+                      {badgeCode.code_court || badgeCode.code.slice(0, 6)}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      À dicter ou saisir si la caméra du portail est défectueuse
                     </p>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="text-[13px] text-[var(--text-2)]">Ce code dynamique est renouvelé automatiquement.</p>
-                    <p className="mono text-[14px] font-medium text-[var(--accent)]">
-                      Valable encore {secondsRemaining} seconde{secondsRemaining > 1 ? 's' : ''}
+                    <p className="text-[12px] text-[var(--text-2)]">QR Code dynamique (durée 25s) et code 6 chiffres synchronisés.</p>
+                    <p className="mono text-[13px] font-medium text-[var(--accent)]">
+                      Renouvellement automatique dans {secondsRemaining % 10 || 10}s
                     </p>
                   </div>
                 </div>

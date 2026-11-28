@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react'
 import {
   Bell,
-  CheckCircle,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  ArrowRight,
 } from 'lucide-react'
 import { Button, PageTitle, Pill } from '@/components/ui/common'
 import { notificationsApi } from '@/api/client'
@@ -13,9 +13,13 @@ import type { AppNotification } from '@/types'
 
 interface NotificationsViewProps {
   onNotificationRead?: () => void
+  onNavigateToSection?: (targetTab: string) => void
 }
 
-export function NotificationsView({ onNotificationRead }: NotificationsViewProps) {
+export function NotificationsView({
+  onNotificationRead,
+  onNavigateToSection,
+}: NotificationsViewProps) {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -38,6 +42,17 @@ export function NotificationsView({ onNotificationRead }: NotificationsViewProps
       const res = await notificationsApi.getNotifications(targetPage, limit)
       setNotifications(res.items)
       setTotal(res.total)
+
+      // Marquer automatiquement en lu les notifications vues
+      const nonLues = res.items.filter((item) => !item.lu)
+      if (nonLues.length > 0) {
+        for (const item of nonLues) {
+          notificationsApi.marquerLu(item.id).catch(() => {})
+        }
+        if (onNotificationRead) {
+          setTimeout(onNotificationRead, 500)
+        }
+      }
     } catch (err: any) {
       showToast(`Erreur : ${err.message}`)
     } finally {
@@ -45,16 +60,14 @@ export function NotificationsView({ onNotificationRead }: NotificationsViewProps
     }
   }
 
-  async function handleMarkAsRead(notifId: number) {
-    try {
-      await notificationsApi.marquerLu(notifId)
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === notifId ? { ...n, lu: true, etat: 'lu' } : n))
-      )
-      if (onNotificationRead) onNotificationRead()
-      showToast('Notification marquée comme lue.')
-    } catch (err: any) {
-      showToast(`Erreur : ${err.message}`)
+  function handleNotificationClick(n: AppNotification) {
+    // Redirection vers la section concernée
+    if (onNavigateToSection) {
+      if (n.type === 'anomalie') {
+        onNavigateToSection('anomalies')
+      } else {
+        onNavigateToSection('today')
+      }
     }
   }
 
@@ -106,18 +119,11 @@ export function NotificationsView({ onNotificationRead }: NotificationsViewProps
               return (
                 <div
                   key={n.id}
-                  className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
-                    n.lu ? 'bg-white' : 'bg-[var(--accent-tint)]/20'
-                  }`}
+                  onClick={() => handleNotificationClick(n)}
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors cursor-pointer hover:bg-[var(--bg)] bg-white"
                 >
                   <div className="flex items-start gap-3">
-                    <span
-                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                        n.lu
-                          ? 'bg-gray-100 text-gray-500'
-                          : 'bg-[var(--accent-tint)] text-[var(--accent)] font-semibold'
-                      }`}
-                    >
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-tint)] text-[var(--accent)] font-semibold">
                       {n.type === 'anomalie' ? (
                         <AlertTriangle size={15} />
                       ) : (
@@ -129,9 +135,6 @@ export function NotificationsView({ onNotificationRead }: NotificationsViewProps
                         <p className="font-semibold text-[14px] text-[var(--text)]">
                           {n.titre}
                         </p>
-                        {!n.lu && (
-                          <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                        )}
                       </div>
                       <p className="text-[13px] sm:text-[14px] text-[var(--text)] mt-1">
                         {n.texte}
@@ -144,17 +147,9 @@ export function NotificationsView({ onNotificationRead }: NotificationsViewProps
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <Pill tone={n.lu ? 'neutral' : 'ok'}>
-                      {n.lu ? 'Lu' : 'Non lu'}
-                    </Pill>
-                    {!n.lu && (
-                      <button
-                        onClick={() => handleMarkAsRead(n.id)}
-                        className="rounded-[var(--radius)] border border-[var(--border)] bg-white px-2.5 py-1 text-[12px] font-medium text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
-                      >
-                        Marquer lu
-                      </button>
-                    )}
+                    <span className="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] font-medium">
+                      Voir détails <ArrowRight size={13} />
+                    </span>
                   </div>
                 </div>
               )

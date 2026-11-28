@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.models.entities import Passage, Badge, PointControle, Fenetre, Anomalie, MessageSortant, ParentEleve
-from app.domain.badge_code import parse_code, verify_signature, check_freshness
+from app.domain.badge_code import parse_code, verify_signature, check_freshness, verify_totp_6digits
 from app.domain.clock import compute_skew, correct, is_suspect
 from app.domain.windows import local_date_str, applies_today
 from app.domain.anomalies import evaluate_passage_anomalies
@@ -86,145 +86,147 @@ def process_sync_batch(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
             heure_corrigee = correct(hl, skew)
             hc_timestamp = int(heure_corrigee.replace(tzinfo=timezone.utc).timestamp())
 
-            # 4. Parsing du code badge
-            try:
-                public_id, iat, sig = parse_code(code_brut)
-            except ValueError:
-                # Code illisible -> enregistrer le passage comme rejeté pour audit
-                rej_pass = Passage(
-                    badge_id=None,
-                    point_id=point_id,
-                    appareil_id=appareil_id,
-                    event_id=event_id,
-                    heure_locale=hl,
-                    heure_serveur=datetime.utcnow(),
-                    heure_corrigee=heure_corrigee,
-                    ecart_horloge_s=skew,
-                    horloge_suspecte=horloge_suspecte,
-                    code_brut=code_brut[:255] if code_brut else None,
-                    statut="rejete",
-                    motif_rejet="code_illisible"
-                )
-                db.add(rej_pass)
-                savepoint.commit()
-                resultats.append({
-                    "event_id": event_id,
-                    "statut": "rejete",
-                    "motif": "code_illisible"
-                })
-                continue
+            is_totp_code = False
+            badge = None
 
-            # 5. Recherche du badge
-            badge = db.query(Badge).filter(Badge.public_id == public_id).first()
-            if not badge:
-                rej_pass = Passage(
-                    badge_id=None,
-                    point_id=point_id,
-                    appareil_id=appareil_id,
-                    event_id=event_id,
-                    heure_locale=hl,
-                    heure_serveur=datetime.utcnow(),
-                    heure_corrigee=heure_corrigee,
-                    ecart_horloge_s=skew,
-                    horloge_suspecte=horloge_suspecte,
-                    code_brut=code_brut[:255],
-                    statut="rejete",
-                    motif_rejet="code_illisible"
-                )
-                db.add(rej_pass)
-                savepoint.commit()
-                resultats.append({
-                    "event_id": event_id,
-                    "statut": "rejete",
-                    "motif": "code_illisible"
-                })
-                continue
+            # 4. Vérification si saisie manuelle d'un code court à 6 chiffres
+            code_clean = (code_brut or "").strip()
+            if code_clean.isdigit() and len(code_clean) == 6:
+                # Recherche parmi les badges actifs quel badge correspond à ce TOTP 6 chiffres
+                badges_actifs = db.query(Badge).filter(Badge.etat == "actif").all()
+                for b_cand in badges_actifs:
+                    if verify_totp_6digits(code_clean, b_cand.secret, hc_timestamp, time_step=10, window=1):
+                        badge = b_cand
+                        is_totp_code = True
+                        break
 
-            # 6. Vérification signature HMAC
-            if not verify_signature(code_brut, badge.secret):
-                rej_pass = Passage(
-                    badge_id=badge.id,
-                    point_id=point_id,
-                    appareil_id=appareil_id,
-                    event_id=event_id,
-                    heure_locale=hl,
-                    heure_serveur=datetime.utcnow(),
-                    heure_corrigee=heure_corrigee,
-                    ecart_horloge_s=skew,
-                    horloge_suspecte=horloge_suspecte,
-                    code_brut=code_brut[:255],
-                    statut="rejete",
-                    motif_rejet="signature_invalide"
-                )
-                db.add(rej_pass)
-                savepoint.commit()
-                resultats.append({
-                    "event_id": event_id,
-                    "statut": "rejete",
-                    "motif": "signature_invalide"
-                })
-                continue
+                if not badge:
+                    rej_pass = Passage(
+                        badge_id=None,
+                        point_id=point_id,
+                        appareil_id=appareil_id,
+                        event_id=event_id,
+                        heure_locale=hl,
+                        heure_serveur=datetime.utcnow(),
+                        heure_corrigee=heure_corrigee,
+                        ecart_horloge_s=skew,
+                        horloge_suspecte=horloge_suspecte,
+                        code_brut=code_clean,
+                        statut="rejete",
+                        motif_rejet="code_invalide_ou_expire"
+                    )
+                    db.add(rej_pass)
+                    savepoint.commit()
+                    resultats.append({
+                        "event_id": event_id,
+                        "statut": "rejete",
+                        "motif": "code_invalide_ou_expire"
+                    })
+                    continue
 
-            # 7. Vérification état du badge
-            if badge.etat != "actif":
-                rej_pass = Passage(
-                    badge_id=badge.id,
-                    point_id=point_id,
-                    appareil_id=appareil_id,
-                    event_id=event_id,
-                    heure_locale=hl,
-                    heure_serveur=datetime.utcnow(),
-                    heure_corrigee=heure_corrigee,
-                    ecart_horloge_s=skew,
-                    horloge_suspecte=horloge_suspecte,
-                    code_brut=code_brut[:255],
-                    statut="rejete",
-                    motif_rejet="badge_non_actif"
-                )
-                db.add(rej_pass)
-                # Création anomalie badge_non_actif
-                date_loc = local_date_str(heure_corrigee, settings.SCHOOL_TZ)
-                anom = Anomalie(
-                    eleve_id=badge.eleve_id,
-                    point_id=point_id,
-                    type="badge_non_actif",
-                    date_locale=date_loc,
-                    passage_id=rej_pass.id,
-                    etat="ouverte"
-                )
-                db.add(anom)
-                savepoint.commit()
-                resultats.append({
-                    "event_id": event_id,
-                    "statut": "rejete",
-                    "motif": "badge_non_actif"
-                })
-                continue
+            else:
+                # 4b. Parsing du code badge QR PSG1...
+                try:
+                    public_id, iat, sig = parse_code(code_brut)
+                except ValueError:
+                    rej_pass = Passage(
+                        badge_id=None,
+                        point_id=point_id,
+                        appareil_id=appareil_id,
+                        event_id=event_id,
+                        heure_locale=hl,
+                        heure_serveur=datetime.utcnow(),
+                        heure_corrigee=heure_corrigee,
+                        ecart_horloge_s=skew,
+                        horloge_suspecte=horloge_suspecte,
+                        code_brut=code_brut[:255] if code_brut else None,
+                        statut="rejete",
+                        motif_rejet="code_illisible"
+                    )
+                    db.add(rej_pass)
+                    savepoint.commit()
+                    resultats.append({
+                        "event_id": event_id,
+                        "statut": "rejete",
+                        "motif": "code_illisible"
+                    })
+                    continue
 
-            # 8. Fraîcheur du code
-            if not check_freshness(iat, hc_timestamp, settings.CODE_VALIDITY_SECONDS):
-                rej_pass = Passage(
-                    badge_id=badge.id,
-                    point_id=point_id,
-                    appareil_id=appareil_id,
-                    event_id=event_id,
-                    heure_locale=hl,
-                    heure_serveur=datetime.utcnow(),
-                    heure_corrigee=heure_corrigee,
-                    ecart_horloge_s=skew,
-                    horloge_suspecte=horloge_suspecte,
-                    code_brut=code_brut[:255],
-                    statut="rejete",
-                    motif_rejet="code_expire"
-                )
-                db.add(rej_pass)
-                savepoint.commit()
-                resultats.append({
-                    "event_id": event_id,
-                    "statut": "rejete",
-                    "motif": "code_expire"
-                })
-                continue
+                # 5. Recherche du badge
+                badge = db.query(Badge).filter(Badge.public_id == public_id).first()
+                if not badge:
+                    rej_pass = Passage(
+                        badge_id=None,
+                        point_id=point_id,
+                        appareil_id=appareil_id,
+                        event_id=event_id,
+                        heure_locale=hl,
+                        heure_serveur=datetime.utcnow(),
+                        heure_corrigee=heure_corrigee,
+                        ecart_horloge_s=skew,
+                        horloge_suspecte=horloge_suspecte,
+                        code_brut=code_brut[:255],
+                        statut="rejete",
+                        motif_rejet="code_illisible"
+                    )
+                    db.add(rej_pass)
+                    savepoint.commit()
+                    resultats.append({
+                        "event_id": event_id,
+                        "statut": "rejete",
+                        "motif": "code_illisible"
+                    })
+                    continue
+
+                # 6. Vérification signature HMAC
+                if not verify_signature(code_brut, badge.secret):
+                    rej_pass = Passage(
+                        badge_id=badge.id,
+                        point_id=point_id,
+                        appareil_id=appareil_id,
+                        event_id=event_id,
+                        heure_locale=hl,
+                        heure_serveur=datetime.utcnow(),
+                        heure_corrigee=heure_corrigee,
+                        ecart_horloge_s=skew,
+                        horloge_suspecte=horloge_suspecte,
+                        code_brut=code_brut[:255],
+                        statut="rejete",
+                        motif_rejet="signature_invalide"
+                    )
+                    db.add(rej_pass)
+                    savepoint.commit()
+                    resultats.append({
+                        "event_id": event_id,
+                        "statut": "rejete",
+                        "motif": "signature_invalide"
+                    })
+                    continue
+
+                # 8. Fraîcheur du code QR
+                if not check_freshness(iat, hc_timestamp, validity_seconds=25):
+                    rej_pass = Passage(
+                        badge_id=badge.id,
+                        point_id=point_id,
+                        appareil_id=appareil_id,
+                        event_id=event_id,
+                        heure_locale=hl,
+                        heure_serveur=datetime.utcnow(),
+                        heure_corrigee=heure_corrigee,
+                        ecart_horloge_s=skew,
+                        horloge_suspecte=horloge_suspecte,
+                        code_brut=code_brut[:255],
+                        statut="rejete",
+                        motif_rejet="code_expire"
+                    )
+                    db.add(rej_pass)
+                    savepoint.commit()
+                    resultats.append({
+                        "event_id": event_id,
+                        "statut": "rejete",
+                        "motif": "code_expire"
+                    })
+                    continue
 
             # 9. Anti-rejeu : un même code brut déjà utilisé
             code_deja_vu = db.query(Passage).filter(

@@ -137,6 +137,8 @@ def get_passages(
             "id": p.id,
             "badge_id": p.badge_id,
             "point_id": p.point_id,
+            "point_libelle": p.point.libelle if p.point else f"Point #{p.point_id}",
+            "eleve_nom": p.badge.eleve.nom if (p.badge and p.badge.eleve) else None,
             "statut": p.statut,
             "motif_rejet": p.motif_rejet,
             "heure_corrigee": p.heure_corrigee.isoformat(),
@@ -163,7 +165,9 @@ def get_anomalies(
         {
             "id": a.id,
             "eleve_id": a.eleve_id,
+            "eleve_nom": a.eleve.nom if a.eleve else f"Élève #{a.eleve_id}",
             "point_id": a.point_id,
+            "point_libelle": a.point.libelle if a.point else f"Point #{a.point_id}",
             "type": a.type,
             "date_locale": a.date_locale,
             "etat": a.etat,

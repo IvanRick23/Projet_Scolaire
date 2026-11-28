@@ -93,7 +93,15 @@ export default function App() {
       onOpenNotifications={() => setShowNotifications((prev) => !prev)}
     >
       {showNotifications ? (
-        <NotificationsView onNotificationRead={refreshUnread} />
+        <NotificationsView
+          onNotificationRead={refreshUnread}
+          onNavigateToSection={(targetTab) => {
+            setShowNotifications(false)
+            if (currentUser.role === 'responsable') {
+              setResponsableTab(targetTab as any)
+            }
+          }}
+        />
       ) : (
         <>
           {currentUser.role === 'responsable' && (

@@ -25,6 +25,7 @@ export interface PointControle {
 export interface Passage {
   id: number
   badge_id?: number
+  eleve_nom?: string
   point_id: number
   point_libelle?: string
   heure_corrigee: string
@@ -36,6 +37,7 @@ export interface Passage {
 export interface Anomalie {
   id: number
   eleve_id: number
+  eleve_nom?: string
   point_id?: number
   point_libelle?: string
   type: 'passage_manquant' | 'hors_fenetre' | 'point_hors_itineraire' | 'double_scan' | 'badge_non_actif'
@@ -65,8 +67,10 @@ export interface BadgeCodeResponse {
   eleve_id: number
   public_id: string
   code: string
+  code_court?: string
   valable_jusqu_a: number
   validite_secondes: number
+  validite_code_court?: number
 }
 
 export interface SyncResultItem {
