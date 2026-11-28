@@ -87,3 +87,30 @@ Ce document explicite les arbitrages architecturaux et fonctionnels retenus, les
   - Assurer la cohérence légale et ergonomique de l'application : un élève de 6 ans n'interagit pas avec un smartphone à la grille de l'école.
   - Optimiser le flux pour une démonstration réaliste et fluide sur un seul ou deux appareils.
 
+---
+
+## Décision 9 : Perspectives et évolutions futures de la solution SchoolLogs
+
+Pour enrichir la vision produit et préparer le passage à l'échelle supérieure, plusieurs perspectives majeures ont été formellement arbitrées et intégrées dans la feuille de route :
+
+1. **Justification dématérialisée des absences et retards (Espace Parents)** :
+   - *Fonctionnalité* : Permettre au parent d'élève de soumettre un motif d'absence avec pièce justificative (certificat médical, attestation) directement depuis son espace dès réception d'une notification d'anomalie `passage_manquant` ou `hors_fenetre`.
+   - *Traitement administratif* : L'anomalie bascule automatiquement du statut `ouverte` à `en_attente_justification`. Le responsable d'établissement peut valider la pièce justificative en un clic, ce qui archive l'anomalie comme `resolue_justifiee` sans sanction pour l'assiduité de l'élève.
+   - *Ergonomie visuelle* : Remplacement des libellés flous (« En attente » sur une date passée) par un statut intelligent et intelligible (« Absence non justifiée » avec bouton direct de justification).
+
+2. **Interface dédiée Enseignement Supérieur & Universités (Auto-émargement)** :
+   - *Cadrage cible* : Contrairement au cycle primaire/maternelle où les parents encadrent les trajets, les étudiants de licence et master sont majeurs et autonomes.
+   - *Garanties anti-fraude* : Application étudiante avec génération du badge dynamique personnel, combinée à une restriction par borne Bluetooth Low Energy (BLE) ou géofencing réseau (IP du réseau Wi-Fi universitaire) pour interdire tout émargement à distance par procuration.
+
+3. **Notifications Push instantanées (Web Push PWA & WebSockets)** :
+   - *Architecture actuelle* : Notifications paginées servies par API REST (`/api/notifications`), auto-marquage à la lecture, et badge de notification temps réel avec navigation contextuelle.
+   - *Perspective* : Implémentation d'un Service Worker PWA avec Web Push Protocol (norme VAPID). Dès l'enregistrement d'un scan ou d'une anomalie par le backend, un push silencieux alerte le parent sur l'écran verrouillé de son smartphone, même si le navigateur est fermé.
+
+4. **Architecture Multi-Établissements (SaaS / Multi-Tenant)** :
+   - *Cloisonnement* : Isolation stricte des données scolaires par schéma de base de données ou partitionnement multi-tenant avec clés d'établissements distinctes.
+   - *Agrégation rectorale* : Vue consolidée multi-sites pour les délégués régionaux de l'éducation nationale ou inspecteurs de bassin d'éducation.
+
+5. **Génération de registres officiels certifiés (PDF/A & CSV)** :
+   - *Conformité réglementaire* : Export en un clic du registre journalier ou mensuel d'appel, signé cryptographiquement avec horodatage certifié, prêt pour l'archivage légal ou l'inspection académique.
+
+

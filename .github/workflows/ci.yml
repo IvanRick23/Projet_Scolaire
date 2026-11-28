@@ -25,6 +25,8 @@ jobs:
         pip install -r backend/requirements.txt
 
     - name: Run Pytest
+      env:
+        PYTHONPATH: .
       run: |
         cd backend
         python -m pytest tests/ -v

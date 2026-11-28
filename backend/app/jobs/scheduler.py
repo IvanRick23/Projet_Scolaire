@@ -90,14 +90,35 @@ def check_missing_passages_job():
     finally:
         db.close()
 
-scheduler = BackgroundScheduler()
+scheduler = None
+
+def get_scheduler():
+    global scheduler
+    if scheduler is None:
+        scheduler = BackgroundScheduler()
+    return scheduler
 
 def start_scheduler():
-    scheduler.add_job(check_missing_passages_job, 'interval', seconds=60, id='absence_detector', replace_existing=True)
-    scheduler.start()
-    # Exécution immédiate au démarrage
-    check_missing_passages_job()
+    global scheduler
+    if scheduler is None:
+        scheduler = BackgroundScheduler()
+    if not scheduler.running:
+        try:
+            scheduler.add_job(check_missing_passages_job, 'interval', seconds=60, id='absence_detector', replace_existing=True)
+            scheduler.start()
+        except Exception:
+            pass
+    try:
+        # Exécution immédiate au démarrage
+        check_missing_passages_job()
+    except Exception:
+        pass
 
 def shutdown_scheduler():
-    if scheduler.running:
-        scheduler.shutdown()
+    global scheduler
+    if scheduler and scheduler.running:
+        try:
+            scheduler.shutdown(wait=False)
+        except Exception:
+            pass
+        scheduler = None
