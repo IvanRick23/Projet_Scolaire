@@ -1,0 +1,71 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+:root {
+  --bg: #F6F7F8;
+  --surface: #FFFFFF;
+  --border: #E2E5E9;
+  --text: #14181F;
+  --text-2: #556070;
+  --accent: #0F6B57;
+  --accent-hover: #0B5444;
+  --accent-tint: #E8F3F0;
+  --ok: #0F6B57;
+  --warn: #9A5B00;
+  --warn-bg: #FDF1DC;
+  --danger: #B42318;
+  --danger-bg: #FDE9E7;
+  --radius: 10px;
+  --space: 4px;
+  --font-body: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --text-body: 15px;
+  --text-label: 14px;
+  --text-title: 22px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+}
+
+@layer base {
+  body { font-family: var(--font-body); font-size: 15px; color: var(--text); }
+  h1, h2 { font-size: 22px; font-weight: 600; line-height: 1.4; letter-spacing: -.4px; }
+  button, select { cursor: pointer; }
+  input { min-height: 44px; }
+  button:disabled { cursor: default; opacity: .65; }
+  svg.lucide { width: 20px; height: 20px; stroke-width: 1.75; flex-shrink: 0; }
+  th { background: var(--bg); font-size: 14px; font-weight: 400; color: var(--text-2); padding: 14px 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  td { padding: 22px 16px; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child td { border-bottom: 0; }
+}
+
+@layer components {
+  .card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgb(20 24 31 / .025); }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .pill svg.lucide { width: 20px; height: 20px; }
+  .pill-ok { color: var(--ok); background: var(--accent-tint); }
+  .pill-warn { color: var(--warn); background: var(--warn-bg); }
+  .pill-danger { color: var(--danger); background: var(--danger-bg); }
+  .pill-neutral { color: var(--text-2); background: #EDF0F2; }
+}
+
+@layer base {
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
