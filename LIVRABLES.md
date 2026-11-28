@@ -2,57 +2,95 @@
 
 **Entreprise :** Afric’Éduc — Africa Education Publishing House (Yaoundé, Cameroun)  
 **Poste :** Stagiaire Développeur Full-Stack & IA appliquée  
-**Candidat :** Tarick Ivan (`IvanRick23`)  
-**Date d'échéance :** Jour 5 avant 23 h 59  
+**Candidat :** Kengne Talla Ivan Ricky (Élève-Ingénieur à l'ENSPY)  
+**Téléphone :** (+237) 692 03 72 45  
+**GitHub :** `https://github.com/IvanRick23/Projet_Scolaire.git`  
+**Date de remise :** Samedi 28 novembre 2026 avant 23 h 59  
 
 ---
 
-## 1. Modèle de Courriel d'Envoi Officiel (À copier-coller)
+## 1. Modèle de Courriel d'Envoi Officiel (À copier-coller pour l'envoi)
 
-**Destinataire :** `recrutement@africeduc.com` (ou l'adresse email de contact indiquée sur votre convocation)  
-**Objet :** `Rendu Test Technique Pratique — Sujet B « Passage » — Ivan Tarick`
+**Destinataire :** `recrutement@africeduc.com` (ou l'adresse email de contact d'Afric’Éduc)  
+**Objet :** `Rendu Test Technique Pratique — Sujet B « Passage » — Kengne Talla Ivan Ricky`
 
 ```text
 Bonjour l'équipe Afric’Éduc,
 
-Veuillez trouver ci-dessous l'ensemble des sept (7) livrables requis pour l'évaluation du Test Technique Pratique (Sujet B — « Passage ») :
+Comme indiqué dans mon message de prise en charge suite à la découverte tardive de votre convocation dans mes courriers indésirables (spam) vendredi 27 novembre, j'ai relevé le défi de réaliser ce test technique dans le temps très restreint imparti (moins de 36 heures).
+
+Conformément à la philosophie énoncée dans votre sujet (« un travail partiel, propre, sécurisé et honnête sur ce qui manque vaut mieux qu’un travail complet et fragile »), j'ai choisi de prioriser la solidité absolue du socle technique, de la sécurité et de la résilience hors-ligne.
+
+Veuillez trouver ci-dessous l'état d'avancement exact de mes livrables pour le Sujet B (« Passage ») :
+
+============================================================
+LIVRABLES TECHNIQUES DISPONIBLES ET VALIDÉS
+============================================================
 
 1. Dépôt GitHub Public :
    https://github.com/IvanRick23/Projet_Scolaire.git
-   (Historique complet de commits atomiques et réguliers traçant chaque étape de conception)
+   (Historique complet de commits atomiques et réguliers traçant chaque décision)
 
-2. Intégration Continue (GitHub Actions CI) :
+2. Intégration Continue (GitHub Actions CI) — AU VERT :
    https://github.com/IvanRick23/Projet_Scolaire/actions
-   (Pipeline au vert validant 15 tests unitaires et d'intégration à chaque envoi)
+   (Pipeline validant l'intégralité des 15 tests automatisés sur les points critiques)
 
-3. Fichier README.md :
+3. Fichier README.md (Strictement conforme aux 8 sections exigées) :
    https://github.com/IvanRick23/Projet_Scolaire/blob/main/README.md
-   (Présentation, choix technologiques, installation, comptes de test, tests détaillés, sécurité, mode dégradé, ce qui n'a pas été terminé)
+   (Présentation, technologies et justification, installation, comptes de test, 
+   commande des tests détaillée, section « Sécurité », section « Mode dégradé », 
+   et section « Ce que vous n'avez pas terminé »)
 
-4. Fichier DECISIONS.md :
+4. Fichier DECISIONS.md (9 décisions tranchées et argumentées) :
    https://github.com/IvanRick23/Projet_Scolaire/blob/main/DECISIONS.md
-   (9 décisions formellement arbitrées avec options retenues, options écartées et justifications)
+   (Répondant scrupuleusement aux 4 questions obligatoires de la section 3.6 : 
+   badge tournant PSG1 25s et TOTP 10s avec contraintes pour l'agent, gestion du 
+   clock skew, idempotence SAVEPOINT, détection automatique par scheduler)
 
-5. Fichier JOURNAL-IA.md :
+5. Fichier JOURNAL-IA.md (Usage rigoureux et recul critique) :
    https://github.com/IvanRick23/Projet_Scolaire/blob/main/JOURNAL-IA.md
-   (Outils utilisés, tâches confiées, et 6 cas de refus / arbitrages critiques motivés)
+   (Traçabilité des outils IA et 6 cas de refus / arbitrages critiques motivés, 
+   notamment le rejet du code PIN statique et le verrouillage anti-hallucination)
 
-6. Vidéo de Démonstration Technique (6 minutes au plus) :
-   [COLLER VOTRE LIEN YOUTUBE NON RÉPERTORIÉ OU GOOGLE DRIVE ICI]
-   (Enregistrement commenté démontrant les 7 scénarios de vérification de la section 3.4)
+Rapport de Soutenance LaTeX :
+Un dossier technique complet de 10 pages est également disponible sur le dépôt :
+https://github.com/IvanRick23/Projet_Scolaire/blob/main/RAPPORT_TECHNIQUE_PASSAGE.tex
 
-7. Capsule de Communication (60 à 90 secondes) :
-   [COLLER VOTRE LIEN YOUTUBE NON RÉPERTORIÉ OU GOOGLE DRIVE ICI]
-   (Vidéo montée destinée à un chef d'établissement : voix-off, sous-titres incrustés, transitions)
+============================================================
+SITUATION SUR LES LIVRABLES VIDÉOS (6 ET 7)
+============================================================
 
-Rapport de Restitution LaTeX :
-Le dossier complet est également disponible dans le dépôt sous RAPPORT_TECHNIQUE_PASSAGE.tex pour la soutenance.
+Compte tenu du délai exceptionnellement réduit suite au retard de réception :
+- Les scripts complets, le minutage scène par scène et le choix des outils d'IA 
+  gratuits (ElevenLabs, CapCut, OBS) sont intégralement rédigés dans :
+  https://github.com/IvanRick23/Projet_Scolaire/blob/main/GUIDE-VIDEO-ET-OUTILS.md
+- Je n'ai pas pu finaliser l'export vidéo complet avant l'échéance de ce soir sans 
+  sacrifier la qualité du code et des tests.
+- Je suis en mesure de dérouler l'intégralité de la démonstration technique des 7 scénarios 
+  en direct lors de l'entretien de restitution de 30 minutes sur ma machine, ou de vous 
+  transmettre le lien de la capsule montée dès finalisation.
 
-Je reste à votre entière disposition pour l'entretien de restitution de 30 minutes.
+============================================================
+INFORMATIONS ADMINISTRATIVES & DISPONIBILITÉ
+============================================================
+
+1. Références professionnelles joignables :
+   - [Nom, Fonction, Entreprise, Téléphone, Accord de la personne]
+   - [Nom, Fonction, Entreprise, Téléphone, Accord de la personne]
+
+2. Disponibilité pour les horaires du poste (Lundi au Vendredi, 8 h à 17 h) :
+   Actuellement étudiant à l'ENSPY (École Nationale Supérieure Polytechnique de Yaoundé), 
+   je vous confirme que mon planning académique me permet d'assurer une disponibilité 
+   pleine et entière sur les horaires exigés pour le stage [ou préciser vos aménagements].
+
+Je reste à votre disposition pour convenir de la date et de l'heure de l'entretien de restitution.
 
 Bien cordialement,
-Tarick Ivan
-Développeur Full-Stack & IA Appliquée
+
+Kengne Talla Ivan Ricky
+Élève-Ingénieur à l'ENSPY — Développeur Full-Stack & IA Appliquée
+Téléphone : (+237) 692 03 72 45
+GitHub : https://github.com/IvanRick23
 ```
 
 ---
