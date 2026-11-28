@@ -96,3 +96,15 @@ export const parentApi = {
   getAnomalies: (eleveId: number) => request<any[]>(`/enfants/${eleveId}/anomalies`),
   getBadgeCode: (eleveId: number) => request<any>(`/enfants/${eleveId}/badge/code`),
 }
+
+// Service Notifications
+export const notificationsApi = {
+  getNotifications: (page = 1, limit = 20) =>
+    request<{ total: number; page: number; limit: number; items: any[] }>(
+      `/notifications?page=${page}&limit=${limit}`
+    ),
+  getUnreadCount: () => request<{ non_lues: number }>('/notifications/non-lues/count'),
+  marquerLu: (notifId: number) => request<{ success: boolean }>(`/notifications/${notifId}/marquer-lu`, {
+    method: 'POST',
+  }),
+}

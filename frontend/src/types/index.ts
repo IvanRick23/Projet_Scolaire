@@ -90,3 +90,21 @@ export interface PendingScanEvent {
   statut?: 'en_attente' | 'accepte' | 'deja_recu' | 'rejete'
   motif?: string
 }
+
+export interface AppNotification {
+  id: number
+  type: string
+  titre: string
+  texte: string
+  etat: string
+  motif_non_envoi?: string | null
+  date: string
+  lu: boolean
+}
+
+export interface PaginatedNotifications {
+  total: number
+  page: number
+  limit: number
+  items: AppNotification[]
+}

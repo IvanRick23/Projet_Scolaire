@@ -197,7 +197,7 @@ class MessageSortant(Base):
     cree_le = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
 
     __table_args__ = (
-        CheckConstraint("etat IN ('en_attente', 'emis', 'non_emis')", name="ck_messages_etat"),
+        CheckConstraint("etat IN ('en_attente', 'emis', 'non_emis', 'lu')", name="ck_messages_etat"),
     )
 
 class Synthese(Base):

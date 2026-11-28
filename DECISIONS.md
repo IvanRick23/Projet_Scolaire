@@ -59,3 +59,31 @@ Ce document explicite les arbitrages architecturaux et fonctionnels retenus, les
   5. Fallback immédiat sur un gabarit déterministe en cas de problème (sans clé API, erreur, ou dépassement de quota).
 - **Option écartée** : Laisser le modèle de langage compter les présents et retards directement à partir des logs bruts.
 - **Raison** : Les modèles de langage sont susceptibles d'halluciner des totaux. Dans une application scolaire d'émargement, l'exactitude des chiffres doit être absolue et vérifiable.
+
+---
+
+## Décision 7 : Double modalité d'acquisition du scan (Caméra QR + Saisie manuelle du code)
+
+- **Option retenue** : Le terminal de scan de l'agent supporte simultanément et de manière équivalente deux modes de saisie :
+  1. **Scan automatique par caméra** : flux vidéo analysé par `html5-qrcode` qui lit le QR code dynamique généré sur l'appareil du parent.
+  2. **Saisie manuelle ou douchette USB** : champ texte direct acceptant le code cryptographique textuel `PSG1.<public_id>.<iat>.<sig>`. Ce code texte est affiché en clair sous le QR code sur l'écran du parent en cas de panne.
+- **Option écartée** : Imposer obligatoirement la caméra, ou imposer exclusivement un lecteur physique externe.
+- **Raison** :
+  - L'accès matériel à la caméra dans un navigateur nécessite un contexte sécurisé HTTPS. Sur réseau local ou banc de test hors ligne, le protocole peut être HTTP simple, ce qui bloque la caméra par sécurité de navigateur.
+  - En milieu réel, l'objectif d'un smartphone d'agent peut être rayé, sale ou défectueux.
+  - L'agent peut utiliser une douchette code-barres USB ou saisir rapidement le code de secours. Le backend traite les deux entrées de façon strictement identique avec les mêmes garanties cryptographiques (HMAC-SHA256, anti-rejeu et contrôle de fraîcheur).
+
+---
+
+## Décision 8 : Cadrage du public cible — Maternelle & Primaire (vs Secondaire & Université)
+
+- **Option retenue** : Pour le périmètre opérationnel et la démonstration du système, la solution se concentre sur les **écoles maternelles et primaires** (enfants de 3 à 11 ans).
+  - Dans cette tranche d'âge, les élèves ne détiennent pas légalement ni matériellement de téléphone portable dans l'enceinte de l'établissement scolaire.
+  - Ce sont les **parents ou tuteurs légaux** qui détiennent le smartphone, affichent le badge sécurisé à l'entrée lors de la dépose ou de la récupération de l'enfant, et reçoivent directement les notifications d'émargement et les alertes d'anomalies.
+- **Extension modélisée mais différée (Perspective)** :
+  - **Étudiants de l'enseignement supérieur / universités** : possèdent leurs propres smartphones et disposeraient d'une vue « Étudiant » dédiée avec leur badge personnel autonome.
+  - **Collégiens et lycéens** : support via badge carton/carte plastique pré-imprimé ou application dédiée selon le règlement intérieur de l'établissement.
+- **Raison du choix** :
+  - Assurer la cohérence légale et ergonomique de l'application : un élève de 6 ans n'interagit pas avec un smartphone à la grille de l'école.
+  - Optimiser le flux pour une démonstration réaliste et fluide sur un seul ou deux appareils.
+

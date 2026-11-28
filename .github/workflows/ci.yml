@@ -11,7 +11,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - name: Checkout repository
+      uses: actions/checkout@v4
 
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -20,11 +21,10 @@ jobs:
 
     - name: Install dependencies
       run: |
-        cd backend
         python -m pip install --upgrade pip
-        pip install fastapi uvicorn sqlalchemy alembic pydantic pydantic-settings python-multipart argon2-cffi apscheduler pytest httpx pytest-asyncio requests google-genai
+        pip install -r backend/requirements.txt
 
     - name: Run Pytest
       run: |
         cd backend
-        PYTHONPATH=. pytest tests/ -v
+        python -m pytest tests/ -v

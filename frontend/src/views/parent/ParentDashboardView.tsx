@@ -163,6 +163,17 @@ export function ParentDashboardView() {
                   <div className="mx-auto flex justify-center bg-white p-4 rounded-[12px] border border-[var(--border)] max-w-[240px]">
                     <QRCodeSVG value={badgeCode.code} size={200} level="M" />
                   </div>
+
+                  {/* Code texte de secours si la caméra de l'agent est défectueuse */}
+                  <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-3 text-center">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)] mb-1">
+                      Code de secours (saisie manuelle si caméra défectueuse)
+                    </p>
+                    <p className="mono font-semibold text-[13px] text-[var(--text)] select-all break-all">
+                      {badgeCode.code}
+                    </p>
+                  </div>
+
                   <div className="space-y-1">
                     <p className="text-[13px] text-[var(--text-2)]">Ce code dynamique est renouvelé automatiquement.</p>
                     <p className="mono text-[14px] font-medium text-[var(--accent)]">

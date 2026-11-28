@@ -8,6 +8,7 @@ from app.api.auth import router as auth_router
 from app.api.agent import router as agent_router
 from app.api.manager import router as manager_router
 from app.api.parent import router as parent_router
+from app.api.notifications import router as notifications_router
 from app.jobs.scheduler import start_scheduler, shutdown_scheduler
 from app.security.handlers import register_exception_handlers
 
@@ -58,6 +59,7 @@ app.include_router(auth_router)
 app.include_router(agent_router)
 app.include_router(manager_router)
 app.include_router(parent_router)
+app.include_router(notifications_router)
 
 @app.get("/health")
 def health_check():

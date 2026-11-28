@@ -76,10 +76,77 @@ Tous les comptes créés lors de l'initialisation partagent le mot de passe : `M
 
 ---
 
-## 5. Exécution des Tests
+## 5. Exécution des Tests et Description des Fragments
+
+Les tests automatisés sont exécutés localement et validés par GitHub Actions CI à chaque commit :
 
 ```bash
 cd backend
-PYTHONPATH=. ./venv/bin/pytest tests/ -v
+python -m pytest tests/ -v
 ```
-Les tests couvrent la logique métier pure du domaine, l'authentification et le cloisonnement de sécurité, la synchronisation et l'idempotence, ainsi que les garde-fous de l'IA.
+
+### Détail des fragments testés (Entrées / Sorties) :
+
+#### 1. Fragment Domaine Cryptographique (`tests/test_domain.py`)
+- **`test_badge_code_generation_and_verification`** :
+  - *Entrée* : Identifiant public UUID, clé secrète HMAC, timestamp UTC `iat`.
+  - *Sortie* : Format textuel normalisé `PSG1.<uuid>.<iat>.<sig>`, validation booléenne `True` avec le bon secret, `False` en cas de signature altérée.
+- **`test_badge_code_freshness`** :
+  - *Entrée* : Timestamp d'émission, timestamp de présentation, fenêtre de validité de 60s.
+  - *Sortie* : `True` si dans les 60s, `False` si dépassé ou émis dans le futur.
+- **`test_clock_skew_and_correction`** :
+  - *Entrée* : Heure serveur UTC, heure locale appareil lors de l'envoi (écart 2h).
+  - *Sortie* : Skew calculé de 7200s, flag `horloge_suspecte` activé, heure de scan locale corrigée avec précision.
+- **`test_windows`** :
+  - *Entrée* : Heure de passage UTC, fuseau horaire de l'établissement (`Africa/Douala`), plage autorisée `07:00-07:45`.
+  - *Sortie* : Validation booléenne de conformité à la fenêtre horaire.
+- **`test_summary_numbers_pure_calculation`** :
+  - *Entrée* : Liste des élèves, des passages enregistrés et des fenêtres.
+  - *Sortie* : Dictionnaire exact des agrégats mathématiques (présents, retards, anomalies).
+
+#### 2. Fragment Notifications et Pagination (`tests/test_notifications.py`)
+- **`test_notifications_parent_liste_paginee`** :
+  - *Entrée* : Session authentifiée d'un parent, `GET /notifications?page=1&limit=20`.
+  - *Sortie* : `HTTP 200`, objet JSON `{ total: int, page: 1, limit: 20, items: [...] }` contenant uniquement les messages sortants du parent.
+- **`test_notifications_parent_compteur_non_lues`** :
+  - *Entrée* : Session parent, `GET /notifications/non-lues/count`.
+  - *Sortie* : `HTTP 200`, `{ non_lues: int }` comptant les alertes non lues.
+- **`test_notifications_responsable_voit_anomalies`** :
+  - *Entrée* : Session responsable, `GET /notifications?page=1&limit=20`.
+  - *Sortie* : `HTTP 200`, liste des anomalies de l'établissement avec état de traitement.
+- **`test_marquer_notification_lue`** :
+  - *Entrée* : `POST /notifications/{id}/marquer-lu`.
+  - *Sortie* : `HTTP 200`, `{ success: true }`, décrémentation du compteur de non-lues.
+
+#### 3. Fragment Sécurité & Sessions (`tests/test_api_and_security.py`)
+- **`test_security_auth_and_session`** :
+  - *Entrée* : Identifiant et mot de passe brut.
+  - *Sortie* : Cookie HttpOnly `session_id`, validation Argon2id et accès aux routes protégées.
+- **`test_security_cloisonnement_parent` (IDOR)** :
+  - *Entrée* : Tentative d'un parent d'accéder aux passages de l'enfant d'un autre parent.
+  - *Sortie* : **HTTP 404** (cloisonnement strict sans fuite d'information).
+- **`test_sync_batch_idempotence_and_clock_correction`** :
+  - *Entrée* : Lot de scans d'agent avec `event_id` unique.
+  - *Sortie* : `accepte` au premier envoi, `deja_recu` aux renvois ultérieurs (zéro doublon en base).
+
+#### 4. Fragment Garde-fous IA & Mode Dégradé (`tests/test_ai_guardrails.py`)
+- **`test_ai_cost_and_strict_number_validation`** :
+  - *Entrée* : Texte généré par l'IA contenant des chiffres non autorisés.
+  - *Sortie* : Rejet immédiat par le validateur regex anti-hallucination.
+- **`test_template_summary_fallback`** :
+  - *Entrée* : Appel de synthèse sans clé API IA configurée.
+  - *Sortie* : Génération du résumé exact par le gabarit déterministe avec `origine: 'gabarit'`.
+
+---
+
+## 6. Guide Pratique pour la Démonstration (1 seul appareil)
+
+Pour réaliser une démonstration complète sur votre ordinateur ou téléphone unique :
+
+1. **Onglet 1 (Responsable)** : Connectez-vous avec `responsable1` sur `http://localhost:5173`. Ouvrez le panneau d'administration pour observer le tableau de bord et la synthèse IA.
+2. **Onglet 2 (Parent - Navigation privée)** : Connectez-vous avec `parentA`. Cliquez sur **« Badge de passage »**. Le QR code tournant ainsi que le **code textuel de secours** s'affichent.
+3. **Onglet 3 (Agent de portail)** : Connectez-vous avec `agent1`. 
+   - *Mode nominal* : Scannez le QR code ou saisissez le code textuel de l'onglet 2 dans le champ de saisie du terminal.
+   - *Mode hors-ligne* : Coupez votre connexion internet (ou coupez le serveur backend). Enregistrez plusieurs scans : ils s'accumulent dans la file d'attente locale du terminal.
+   - *Synchronisation* : Rétablissez la connexion et cliquez sur **« Synchroniser »**. Tous les passages sont injectés avec succès sans aucun doublon.
+4. **Vérification** : Retournez sur l'onglet 1 et 2 pour constater l'actualisation instantanée des passages et des notifications.
