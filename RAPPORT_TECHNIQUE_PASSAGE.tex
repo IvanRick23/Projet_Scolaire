@@ -1,0 +1,291 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{top=2.2cm, bottom=2.2cm, left=2.2cm, right=2.2cm}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{enumitem}
+
+% Palette de couleurs professionnelle sobre
+\definecolor{primary}{RGB}{15, 76, 129}      % Bleu classique sobre
+\definecolor{secondary}{RGB}{44, 122, 123}   % Sarcelle / Vert d'eau foncé
+\definecolor{accent}{RGB}{197, 48, 48}       % Rouge alerte discret
+\definecolor{lightbg}{RGB}{247, 250, 252}    % Fond gris très clair
+\definecolor{bordercolor}{RGB}{226, 232, 240}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    filecolor=secondary,
+    urlcolor=primary,
+    citecolor=secondary
+}
+
+% Configuration des boîtes stylisées
+\tcbset{
+    colback=lightbg,
+    colframe=primary,
+    fonttitle=\bfseries,
+    coltitle=white,
+    boxrule=0.8pt,
+    arc=3pt
+}
+
+% Configuration des extraits de code
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{lightbg},
+    frame=single,
+    rulecolor=\color{bordercolor},
+    breaklines=true,
+    captionpos=b,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{primary}\bfseries,
+    stringstyle=\color{secondary},
+    commentstyle=\color{gray}\itshape
+}
+
+% En-têtes et pieds de page
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textbf{Afric’Éduc} — Test Technique Sujet B « Passage »}
+\rhead{\small\textbf{SchoolLogs} — Dossier de Conception \& Restitution}
+\cfoot{\thepage}
+
+\begin{document}
+
+% --- Page de Garde ---
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    
+    {\Huge \bfseries \color{primary} SchoolLogs — Module « Passage »}\\[0.6cm]
+    {\Large \textbf{Suivi des passages d’élèves par badge en conditions de réseau dégradé, avec synthèse assistée par intelligence artificielle}}\\[1.5cm]
+    
+    \begin{tcolorbox}[colback=white,colframe=primary,width=0.92\textwidth,arc=4pt]
+        \centering \large
+        \textbf{Candidature au poste de :} Stagiaire Développeur Full-Stack \& IA appliquée\\[0.3cm]
+        \textbf{Entreprise d'accueil :} Afric’Éduc — Africa Education Publishing House (Yaoundé, Cameroun)\\[0.3cm]
+        \textbf{Évaluation :} Test Technique Pratique — Sujet B (100 points)
+    \end{tcolorbox}
+    
+    \vspace{2cm}
+    
+    \begin{minipage}{0.48\textwidth}
+        \textbf{Auteur / Candidat :}\\
+        Tarick Ivan (IvanRick23)\\
+        Ingénieur Développeur Full-Stack
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \flushright
+        \textbf{Dépôt GitHub Public :}\\
+        \href{https://github.com/IvanRick23/Projet_Scolaire.git}{\texttt{IvanRick23/Projet\_Scolaire}}\\
+        \textbf{CI/CD :} Intégration continue GitHub Actions (au vert)
+    \end{minipage}
+    
+    \vfill
+    
+    {\small Yaoundé, Cameroun — Novembre 2026}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% --- 1. Introduction et Cadrage ---
+\section{Introduction et Cadrage du Projet}
+
+\subsection{Contexte et Enjeux Métier}
+Afric'Éduc est une maison d’édition camerounaise de manuels scolaires opérant la plateforme de vie scolaire \textbf{SchoolLogs}. Le module « Passage » a pour objectif d'enregistrer de façon infalsifiable les passages d'élèves aux différents points de contrôle de l’établissement (portail d’entrée, portail de sortie, bus scolaire) afin d'alerter les parents en cas d’absence ou d’écart horaire.
+
+Le défi technique fondamental réside dans la conjonction de trois contraintes majeures :
+\begin{enumerate}[label=\textbf{\arabic*.}]
+    \item \textbf{Réseau dégradé ou inexistant} : Le portail de l'établissement et les bus scolaires connaissent de fréquentes coupures de connexion. Le terminal de scan doit continuer à fonctionner de façon 100\% autonome et locale.
+    \item \textbf{Horloge terminal fausse ou désynchronisée} : Un smartphone d'agent décalé (pile déchargée, réglage manuel erroné) ne doit pas corrompre les données réelles d'émargement.
+    \item \textbf{Résistance absolue à la fraude par photographie} : Un élève ou un tiers ne doit jamais pouvoir réutiliser la photo ou la capture d'écran d'un badge.
+\end{enumerate}
+
+\subsection{Cadrage du Public Cible (Maternelle \& Primaire)}
+Conformément à la décision d'arbitrage n°8, le système se concentre sur les \textbf{écoles maternelles et primaires} (3 à 11 ans). À cet âge, les élèves ne détiennent pas légalement de téléphone dans l'enceinte scolaire. Ce sont les parents ou accompagnateurs qui affichent le badge sur leur smartphone lors de la dépose ou de la récupération. Le cas des étudiants universitaires majeurs (auto-émargement) est modélisé et documenté en perspective d'évolution.
+
+---
+
+% --- 2. Architecture et Choix Techniques ---
+\section{Architecture Logicielle et Choix Techniques}
+
+\subsection{Découpage en Couches et Stack Technique}
+L'architecture adopte les principes de la \textit{Clean Architecture} et du \textit{Domain-Driven Design} (DDD) :
+\begin{itemize}
+    \item \textbf{Backend REST API (FastAPI / Python 3.12)} : Choisi pour sa performance asynchrone, sa rigueur de typage via Pydantic v2 et sa génération native OpenAPI.
+    \item \textbf{Persistance \& Intégrité (SQLAlchemy 2.0 \& SQLite)} : Schéma relationnel strict avec contraintes SQL au niveau base de données (\texttt{CHECK}, \texttt{UNIQUE}, cascades de clés étrangères). Migrations rejouables via Alembic.
+    \item \textbf{Frontend Découplé (React 19 + TypeScript + Vite + Tailwind CSS v4)} : Interface sobre, accessible et ultra-réactive, optimisée pour terminaux mobiles tactiles (drawer coulissant, modal de confirmation, cache hors-ligne \texttt{localStorage}).
+    \item \textbf{Planificateur Autonome (APScheduler)} : Exécution en arrière-plan d'une tâche récurrente toutes les 60 secondes pour détecter les absences sans aucune intervention humaine.
+\end{itemize}
+
+---
+
+% --- 3. Sécurité et Cloisonnement des Données ---
+\section{Sécurité et Cloisonnement des Données}
+
+Conformément à la section 2.2 de l'énoncé, la sécurité fait l'objet de garanties de niveau bancaire :
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lXl}
+\toprule
+\textbf{Exigence du Sujet} & \textbf{Solution Technique Implémentée} & \textbf{Statut} \\
+\midrule
+Mots de passe sécurisés & Hachage \textbf{Argon2id} (sel unique aléatoire, coût mémoire RFC 9106, $\ge$ 8 caractères) & Conforme \\
+Anti-Brute Force \& Timing & Rate-limiting (5 essais / 15 min), comparaison hash factice en cas d'identifiant inconnu & Conforme \\
+Sessions contrôlées & Jeton UUID opaque avec TTL de 8h, stocké en cookie \texttt{HttpOnly / SameSite}, révocation irréversible & Conforme \\
+Contrôle des rôles & Dépendance FastAPI \texttt{require\_role()} validée sur chaque route côté serveur & Conforme \\
+Cloisonnement (IDOR) & Réponse \textbf{HTTP 404 Not Found} (et non 403) si un parent tente d'accéder à un autre élève & Conforme \\
+Protection Injections & Requêtes 100\% paramétrées par ORM, assainissement automatique React (anti-XSS) & Conforme \\
+Zéro secret dans le dépôt & Configuration par variables d'environnement, \texttt{.env.example} sans secret, \texttt{.env} exclu & Conforme \\
+\bottomrule
+\end{tabularx}
+\caption{Matrice de conformité aux exigences de sécurité du sujet.}
+\end{table}
+
+\begin{tcolorbox}[title=Note Critique sur le Cloisonnement IDOR]
+L'utilisation délibérée du code HTTP \textbf{404} au lieu de \textbf{403} constitue une bonne pratique éprouvée de défense en profondeur (\textit{security through obscurity}). Elle empêche un attaquant de tester l'existence séquentielle d'identifiants d'élèves dans la base.
+\end{tcolorbox}
+
+---
+
+% --- 4. Cryptographie du Badge et Anti-Fraude ---
+\section{Gestion des Badges et Cryptographie Anti-Usurpation}
+
+\subsection{Double Modalité d'Émargement Sécurisé}
+Pour répondre au risque d'une caméra défectueuse ou d'une absence de contexte HTTPS en réseau local :
+\begin{enumerate}
+    \item \textbf{Badge QR Dynamique Principal (Format PSG1)} :\\
+    Le jeton cryptographique généré suit le format compact :
+    \[
+    \text{Jeton} = \texttt{PSG1.} \, \langle\text{public\_id}\rangle \, \texttt{.} \, \langle\text{iat}\rangle \, \texttt{.} \, \text{HMAC-SHA256}(\text{secret}, \langle\text{public\_id}\rangle \cdot \langle\text{iat}\rangle)
+    \]
+    avec une durée de fraîcheur stricte de \textbf{25 secondes}.
+    \item \textbf{Code Court de Secours TOTP à 6 Chiffres} :\\
+    Calculé par dérivation HMAC sur la même clé secrète avec un pas de temps de \textbf{10 secondes}. L'agent de portail peut le saisir rapidement sur son pavé numérique sans nécessiter de caméra.
+\end{enumerate}
+
+\subsection{Protection Anti-Rejeu et Cycle de Vie}
+Chaque code présenté est enregistré dans la table \texttt{passages}. Une réémission de badge par le responsable génère un nouveau secret cryptographique et révoque instantanément le précédent.
+
+---
+
+% --- 5. Tolérance aux Pannes Réseau et Synchronisation ---
+\section{Résilience Hors-Ligne et Synchronisation Idempotente}
+
+\subsection{Idempotence par Sous-Transactions (SAVEPOINT)}
+Lorsqu'un lot de $N$ scans est transmis par le terminal d'agent, le backend applique un traitement transactionnel granulaire :
+\begin{lstlisting}[language=Python]
+for event in batch.evenements:
+    with db.begin_nested():  # SAVEPOINT SQL individuel
+        if event_already_exists(event.event_id):
+            record_status("deja_recu")
+        else:
+            persist_passage(event)
+            record_status("accepte")
+db.commit()
+\end{lstlisting}
+Cette conception garantit mathématiquement que 20 scans hors ligne donneront \textbf{exactement 20 passages en base}, même si la synchronisation est interrompue en plein milieu et relancée à plusieurs reprises.
+
+\subsection{Correction de la Dérive d'Horloge (Clock Skew)}
+Lors de l'envoi du lot, le terminal transmet son heure locale $t_{\text{device\_send}}$. Le serveur calcule l'écart :
+\[
+\text{skew} = t_{\text{server\_now}} - t_{\text{device\_send}}
+\]
+L'heure locale brute est préservée intacte pour audit légal, et une heure corrigée $t_{\text{corrigee}} = t_{\text{local}} + \text{skew}$ est enregistrée. Si $|\text{skew}| > 10\text{ min}$, le flag \texttt{horloge\_suspecte} est activé sans rejeter injustement le passage de l'élève.
+
+---
+
+% --- 6. Moteur d'Anomalies et Tâche Autonome ---
+\section{Moteur d'Anomalies et Notifications Parentales}
+
+\subsection{Les 5 Anomalies Prises en Charge}
+\begin{enumerate}
+    \item \texttt{passage\_manquant} : Absence de validation à la clôture de la fenêtre autorisée (détectée sans intervention humaine par le scheduler).
+    \item \texttt{hors\_fenetre} : Émargement validé en dehors des plages horaires officielles.
+    \item \texttt{point\_hors\_itineraire} : Scan enregistré sur un point de contrôle non rattaché à l'itinéraire de l'élève.
+    \item \texttt{double\_scan} : Même badge présenté deux fois à moins de 60 secondes d'intervalle.
+    \item \texttt{badge\_non\_actif} (\textbf{5ème anomalie obligatoire}) : Tentative de scan d'un badge suspendu, perdu ou révoqué.
+\end{enumerate}
+
+\subsection{Notifications et Plafonnement Anti-Spam}
+Chaque anomalie génère un message neutre et clair consigné dans la table \texttt{messages\_sortants}. Un quota journalier par élève (\texttt{MAX\_NOTIFICATIONS\_PER\_DAY}) empêche la saturation des canaux de communication. L'interface d'envoi est isolée derrière une interface pour connecter un fournisseur SMS tiers (ex: Orange/MTN Cameroun).
+
+---
+
+% --- 7. Garde-fous IA et Mode Dégradé ---
+\section{Intelligence Artificielle Encadrée et Mode Dégradé}
+
+Le module d'analyse et de synthèse du jour intègre le modèle \textbf{Google Gemini} sous un cadre opérationnel de confiance zéro (\textit{Zero Trust AI}) :
+
+\begin{figure}[h!]
+\centering
+\begin{tcolorbox}[colback=white,colframe=secondary,title=Les Quatre Garde-Fous de la Section 2.4]
+\begin{description}
+    \item[1. Aucune donnée inventée :] Le modèle de langage ne réalise aucun calcul. La fonction pure Python \texttt{compute\_numbers()} extrait les chiffres réels. Un filtre regex rejette toute phrase contenant un nombre non certifié.
+    \item[2. Sortie contrainte :] Validation Pydantic stricte (\texttt{SyntheseAISchema}). Échec $\to$ 1 retry $\to$ repli gabarit.
+    \item[3. Mode dégradé transparent :] Sans clé API ou en cas de quota dépassé, l'application génère un résumé exact par gabarit sans jamais planter.
+    \item[4. Coût tracé et plafonné :] Journalisation dans \texttt{appels\_ia}, cache par empreinte SHA-256 (0 coût pour 2 demandes identiques) et plafond journalier configurable.
+\end{description}
+\end{tcolorbox}
+\end{figure}
+
+---
+
+% --- 8. Validation, Tests et CI/CD ---
+\section{Validation, Tests Automatisés et Pipeline CI/CD}
+
+La suite de tests unitaires et d'intégration compte \textbf{15 fragments de tests automatisés} validés localement et par GitHub Actions CI :
+\begin{itemize}
+    \item \textbf{Domaine} : Génération/validation HMAC, fraîcheur 25s, TOTP 6 chiffres, skew horloge, fenêtres horaires, calcul arithmétique pur.
+    \item \textbf{Sécurité} : Authentification Argon2id, isolation des sessions, rejet IDOR parent en 404.
+    \item \textbf{Résilience} : Idempotence de synchronisation, tolérance aux coupures, non-duplication.
+    \item \textbf{Notifications \& IA} : Pagination serveur, compteur non-lues, validation regex anti-hallucination, basculement en mode dégradé sur gabarit.
+\end{itemize}
+
+---
+
+% --- 9. Perspectives d'Évolution ---
+\section{Perspectives et Feuille de Route Future}
+
+Conformément à la décision d'arbitrage n°9, les axes d'évolution priorisés sont :
+\begin{enumerate}
+    \item \textbf{Justification dématérialisée d'absences} : Dépôt de certificat médical par les parents et validation par l'administration pour clore les anomalies.
+    \item \textbf{Extension Enseignement Supérieur} : Application étudiante d'auto-émargement restreinte par géofencing réseau (IP du campus / borne Bluetooth).
+    \item \textbf{Notifications Web Push VAPID} : Réveil du smartphone et alertes sur écran verrouillé via Service Worker PWA.
+    \item \textbf{Multi-établissements SaaS} : Partitionnement multi-tenant étanche avec tableau de bord consolidé pour les délégations régionales.
+\end{enumerate}
+
+---
+
+% --- 10. Guide de Restitution Orale (30 Minutes) ---
+\section{Guide de Restitution Orale et Scénarios Clés}
+
+Pour l'entretien de démonstration de 30 minutes, les 7 scénarios de la section 3.4 sont prêts à être déroulés sur un poste unique :
+\begin{enumerate}[label=\textbf{Scénario \arabic* :}]
+    \item \textbf{Scan hors-ligne 20 badges} : Déconnexion réseau, enregistrement de 20 scans dans la file locale, reconnexion et vérification de 20 enregistrements stricts en base.
+    \item \textbf{Interruption de synchronisation} : Relance du même lot pour prouver l'absence totale de doublon (statut \texttt{deja\_recu}).
+    \item \textbf{Refus du badge photographié} : Capture d'écran présentée après expiration de la fenêtre de 25s $\to$ rejet immédiat.
+    \item \textbf{Détection automatique d'absence} : Déclenchement de l'anomalie par le scheduler APScheduler sans aucune action humaine.
+    \item \textbf{Horloge décalée de 2 heures} : Démonstration du redressement automatique par le calcul du skew.
+    \item \textbf{Test de cloisonnement IDOR} : Modification d'identifiant d'enfant par un parent $\to$ réponse 404 immédiate.
+    \item \textbf{Mode dégradé IA} : Suppression de la clé API $\to$ génération instantanée de la synthèse exacte par le gabarit déterministe.
+\end{enumerate}
+
+\end{document}

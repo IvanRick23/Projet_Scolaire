@@ -4,16 +4,21 @@ Ce document explicite les arbitrages architecturaux et fonctionnels retenus, les
 
 ---
 
-## Décision 1 : Format et sécurité du code badge
+## Décision 1 : Format et sécurité du code badge (et contraintes sur l'agent de portail)
 
-- **Option retenue** : Code tournant signé à durée de vie courte : `PSG1.<public_id>.<iat>.<sig>`.
-  - `public_id` : UUID aléatoire du badge (aucune donnée nominative).
+- **Option retenue** : Code tournant signé cryptographiquement à validité courte : `PSG1.<public_id>.<iat>.<sig>`, complété par un code TOTP 6 chiffres de secours.
+  - `public_id` : Identifiant public UUID aléatoire du badge (aucune donnée nominative de l'élève n'est encodée ni lisible sur le support).
   - `iat` : Timestamp UTC d'émission.
   - `sig` : HMAC-SHA256(`secret`, `public_id.iat`) encodé en Base64URL.
-  - Validité fixée à 60 secondes.
-  - Anti-rejeu strict : un code brut déjà accepté ne peut plus être réutilisé.
-- **Option écartée** : Badge statique avec identifiant chiffré ou carte RFID simple.
-- **Raison** : Un badge statique photographié sur un écran ou sur papier peut être copié et réutilisé indéfiniment. Le code tournant de 60 secondes empêche toute réutilisation ultérieure d'une photo.
+  - Validité fixée à 25 secondes (et 10 secondes pour le TOTP 6 chiffres).
+  - Anti-rejeu strict : un code brut ou un jeton déjà validé dans la fenêtre ne peut pas être réutilisé (vérification en base).
+- **Option écartée** : Badge statique avec identifiant en clair ou chiffré, ou carte QR code imprimée permanente.
+- **Raison & Contrainte sur l'agent de portail** :
+  - Un badge statique photographié sur un écran ou sur papier par un tiers permettrait une usurpation illimitée d'identité (ce qui ramènerait la note de sécurité à zéro selon la grille). Le code tournant de 25s rend toute capture d'écran ou photographie caduque presque instantanément.
+  - **Contrainte imposée à l'agent de portail** :
+    1. L'agent ne peut pas valider une photo statique ou une impression papier présentée par l'élève : il doit observer un badge interactif vivant (avec le compte à rebours ou le rafraîchissement dynamique).
+    2. En cas d'affluence rapide au portail, le scan doit être exécuté dans les 25 secondes suivant l'affichage par le parent, ou l'agent doit saisir le code court à 6 chiffres dans les 10 secondes.
+    3. Le terminal de l'agent doit maintenir son horloge interne dans une dérive acceptable ($\pm$ quelques minutes) lors des sessions hors ligne prolongées pour ne pas rejeter indûment des codes frais.
 
 ---
 

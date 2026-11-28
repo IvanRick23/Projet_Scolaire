@@ -11,8 +11,8 @@ Le projet est structuré en deux parties autonomes et découplées :
 - **`frontend/`** : Interface React 19 + TypeScript + Tailwind CSS v4, sobre, responsive et adaptée aussi bien aux écrans de smartphones (portails, parents) qu'aux ordinateurs de bureau (administration).
 
 Les documents d'arbitrage et de traçabilité demandés par l'énoncé sont situés à la racine du dépôt :
-- **[DECISIONS.md](file:///home/tarick/Bureau/projet scolaire /DECISIONS.md)** : Les 6 décisions d'architecture et de conception avec les options retenues et écartées justifiées.
-- **[JOURNAL-IA.md](file:///home/tarick/Bureau/projet scolaire /JOURNAL-IA.md)** : Traçabilité des outils IA et 3 cas de refus/corrections motivés.
+- **[DECISIONS.md](file:///home/tarick/Bureau/projet scolaire /DECISIONS.md)** : Les 9 décisions d'architecture et de conception avec les options retenues et écartées justifiées (couvrant les 4 questions obligatoires de la section 3.6).
+- **[JOURNAL-IA.md](file:///home/tarick/Bureau/projet scolaire /JOURNAL-IA.md)** : Traçabilité des outils IA et 6 cas de refus/corrections critiques motivés.
 
 ---
 
@@ -56,23 +56,28 @@ Tous les comptes créés lors de l'initialisation partagent le mot de passe : `M
 
 ## 4. Architecture et Points Forts Techniques
 
-### Sécurité (Section 2.2 du sujet)
-1. **Hachage Argon2id** : Mots de passe chiffrés avec sel individuel et coût mémoire (RFC 9106), longueur minimale de 8 caractères exigée.
-2. **Anti force-brute & Anti timing attack** : Rate-limiting de 5 essais max par 15 min. L'API compare un hash factice pour un identifiant inconnu pour un temps de réponse identique à la milliseconde près.
-3. **Cloisonnement strict (IDOR)** : Le serveur renvoie un statut **HTTP 404** (et non 403) lorsqu'un parent tente d'accéder à l'élève d'un autre parent pour ne révéler aucune information sur l'existence de la ressource.
-4. **Badges non photographiables** : Codes tournants signés cryptographiquement `PSG1.<public_id>.<iat>.<sig>` par HMAC-SHA256, expirant au bout de 60 secondes avec détection d'anti-rejeu.
+### Section Sécurité (Exigences de la section 2.2)
+1. **Mots de passe** : Hachage Argon2id avec sel aléatoire et coût mémoire (RFC 9106), longueur minimale de 8 caractères vérifiée côté serveur.
+2. **Anti force-brute & Anti timing attack** : Rate-limiting de 5 essais max par 15 min par IP. En cas d'identifiant inconnu, l'API simule une vérification de hash factice pour renvoyer une réponse strictement identique à la milliseconde près (« Identifiants invalides »).
+3. **Sessions sécurisées** : Jeton UUID opaque avec TTL de 8h, stocké en cookie HttpOnly / SameSite, invalidé immédiatement et de façon irréversible lors de la déconnexion.
+4. **Contrôle des rôles côté serveur** : Dépendance FastAPI `require_role('responsable'|'agent'|'parent')` validant chaque requête API indépendamment de l'interface graphique.
+5. **Cloisonnement strict des données (IDOR)** : Le serveur renvoie un statut **HTTP 404 Not Found** (et non 403) lorsqu'un parent tente d'accéder à l'élève d'un autre parent, évitant ainsi toute fuite d'information.
+6. **Validation et assainissement** : Schémas Pydantic stricts, requêtes entièrement paramétrées via SQLAlchemy 2.0 (zéro injection SQL), échappement automatique React (protection XSS native).
+7. **Badges cryptographiques non réutilisables** : Format `PSG1.<public_id>.<iat>.<sig>` par HMAC-SHA256 (25s) et code TOTP à 6 chiffres (10s) interdisant toute attaque par photographie ou rejeu.
+8. **Gestion des secrets** : Aucun secret en dur. Fichier `.env.example` fourni sans valeurs réelles et `.env` exclu par `.gitignore`.
 
-### Tolérance aux pannes réseau & Synchronisation
-- Chaque scan enregistré sur le terminal de l'agent possède un `event_id` unique (UUID).
-- Le backend traite chaque scan dans un sous-point de sauvegarde transactionnel (`SAVEPOINT` / `begin_nested()`).
-- Si une coupure réseau survient et que le lot est renvoyé, le serveur répond `deja_recu` sans créer aucun doublon. Vingt scans hors-ligne donneront exactement vingt passages en base.
-- L'écart d'horloge entre l'appareil et le serveur est calculé et corrigé (`skew`) sans écraser l'heure locale brute.
-
-### Garde-fous IA & Mode Dégradé
-1. **Aucune donnée inventée** : Le modèle de langage ne fait aucun calcul mathématique. Tous les comptages sont calculés par le code (`compute_numbers()`). Un validateur regex vérifie que chaque nombre présent dans la phrase appartient aux chiffres réels.
-2. **Sortie contrainte** : Schéma JSON strict (`SyntheseAISchema`).
-3. **Coût tracé & Cache** : Traçabilité dans la table `appels_ia`, calcul des coûts par million de tokens, cache par empreinte SHA-256 (0 coût pour 2 requêtes identiques), et plafond journalier configurable.
-4. **Mode dégradé** : Sans clé API (`AI_API_KEY`), ou en cas de quota dépassé ou d'erreur réseau, le système bascule automatiquement sur un gabarit déterministe exact sans jamais interrompre le service.
+### Section Mode Dégradé (Exigences de la section 2.4)
+L'application a été conçue pour maintenir une disponibilité maximale même en cas de rupture de service ou d'infrastructure :
+1. **Absence ou révocation de clé API IA** :
+   - Si la variable `AI_API_KEY` est absente, vide ou invalide, ou si l'API externe (Google Gemini) est indisponible ou renvoie une erreur (quota, timeout réseau), l'application **ne plante jamais**.
+   - Elle bascule instantanément et de façon transparente sur un **gabarit déterministe en Python** qui génère une phrase sèche mais mathématiquement exacte basée sur les chiffres certifiés de `compute_numbers()`.
+   - L'origine (`gabarit`) est tracée en base de données dans la table `syntheses`.
+2. **Garde-fous sur le modèle de langage** :
+   - *Aucune donnée inventée* : Le modèle ne compte jamais ; il reçoit les totaux pré-calculés et un filtre regex valide que chaque nombre du texte fait partie de la liste autorisée.
+   - *Sortie contrainte* : Validation Pydantic stricte (`SyntheseAISchema`). En cas de format non conforme, une seule tentative de retry est tentée avant repli sur le gabarit.
+   - *Coût tracé & Plafonné* : Chaque appel est enregistré (tokens, coût estimé). Un plafond configurable bloque les appels au-delà, et un cache SHA-256 évite de refacturer deux requêtes identiques.
+3. **Fonctionnement hors-ligne du terminal de scan** :
+   - L'agent de portail peut continuer à enregistrer les passages en continu sans connexion réseau grâce au stockage local. Dès le retour du réseau, la synchronisation idempotente par sous-transactions (`SAVEPOINT`) garantit l'absence de perte ou de doublon.
 
 ---
 
@@ -150,3 +155,22 @@ Pour réaliser une démonstration complète sur votre ordinateur ou téléphone 
    - *Mode hors-ligne* : Coupez votre connexion internet (ou coupez le serveur backend). Enregistrez plusieurs scans : ils s'accumulent dans la file d'attente locale du terminal.
    - *Synchronisation* : Rétablissez la connexion et cliquez sur **« Synchroniser »**. Tous les passages sont injectés avec succès sans aucun doublon.
 4. **Vérification** : Retournez sur l'onglet 1 et 2 pour constater l'actualisation instantanée des passages et des notifications.
+
+---
+
+## 7. Ce que nous n'avons pas terminé (et ce que nous aurions fait avec plus de temps)
+
+Conformément à la philosophie du test technique (*« un travail partiel, propre, sécurisé et honnête sur ce qui manque vaut mieux qu’un travail complet et fragile »*), voici les éléments délibérément différés et ce que nous aurions implémenté avec davantage de temps :
+
+1. **Service d'envoi réel de SMS / WhatsApp (Infobip / Twilio / Orange Cameroun)** :
+   - *État actuel* : La table `messages_sortants` enregistre fidèlement chaque notification générée, son statut (`en_attente`), son motif d'anomalie et respecte le plafond journalier paramétrable par élève. L'interface d'envoi est isolée conformément au sujet.
+   - *Avec plus de temps* : Connexion effective d'un adaptateur HTTP vers l'API SMS d'un opérateur local (ex: Orange Cameroun / MTN SMS API) avec gestion des accusés de réception (DLR) et basculement automatique sur un second opérateur en cas d'échec de délivrance.
+2. **Web Push PWA & WebSockets temps réel** :
+   - *État actuel* : Système de notifications paginées avec point de terminaison REST `/api/notifications`, compteur de non-lues et auto-marquage à la consultation.
+   - *Avec plus de temps* : Intégration d'un Service Worker complet avec la norme VAPID pour réveiller le téléphone du parent et lui afficher une notification Push native sur écran verrouillé sans nécessiter de rafraîchissement d'onglet.
+3. **Module de justification d'absences en ligne** :
+   - *État actuel* : Les anomalies `passage_manquant` et `hors_fenetre` sont levées et visibles sur le tableau de bord avec les statuts `ouverte` ou `resolue`.
+   - *Avec plus de temps* : Formulaire de dépôt de justificatif médical (upload PDF/photo) par le parent avec workflow de validation en un clic par le responsable d'établissement pour clore l'anomalie.
+4. **Cloisonnement multi-établissements (Architecture SaaS Multi-tenant)** :
+   - *État actuel* : La base de données gère un établissement de référence avec ses points de contrôle et ses itinéraires.
+   - *Avec plus de temps* : Partitionnement multi-tenant avec isolation stricte des données par établissement (`tenant_id`) et portail d'administration mutualisé pour les délégations régionales.
