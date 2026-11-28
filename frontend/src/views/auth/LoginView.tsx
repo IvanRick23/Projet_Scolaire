@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Eye, EyeOff, ArrowRight, TriangleAlert } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, TriangleAlert, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/common'
 import { authApi } from '@/api/client'
 import type { User } from '@/types'
@@ -27,73 +27,91 @@ export function LoginView({ onLoginSuccess }: { onLoginSuccess: (user: User) => 
   }
 
   return (
-    <div className="mx-auto max-w-[440px] pt-12">
-      <section className="card p-6">
-        <div className="mb-8 flex items-center gap-2.5">
-          <span className="h-5 w-5 rounded-[6px] bg-[var(--accent)]" />
-          <h1 className="text-2xl font-bold">SchoolLogs — Passage</h1>
+    <div className="flex min-h-[calc(100vh-80px)] items-center justify-center px-4">
+      <div className="w-full max-w-[420px]">
+        {/* En-tête professionnel */}
+        <div className="mb-8 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-[12px] bg-[var(--accent)] text-white shadow-sm">
+            <ShieldCheck size={24} />
+          </div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.5px] text-[var(--text)]">
+            SchoolLogs Passage
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--text-2)]">
+            Portail de contrôle d'accès et de suivi scolaire
+          </p>
         </div>
 
-        <p className="mb-6 text-sm text-[var(--text-2)]">
-          Connectez-vous pour accéder à votre espace (Responsable, Agent de portail ou Parent).
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label className="block text-sm font-medium mb-1">Identifiant</label>
-            <input
-              required
-              autoComplete="username"
-              value={identifiant}
-              onChange={(e) => setIdentifiant(e.target.value)}
-              placeholder="ex: responsable1, agent1, parentA"
-              className="min-h-12 w-full rounded-[10px] border border-[var(--border)] px-3 text-sm focus:outline-none focus:border-[var(--accent)]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1">Mot de passe</label>
-            <div className="relative flex rounded-[10px] border border-[var(--border)] focus-within:border-[var(--accent)]">
+        {/* Carte de connexion */}
+        <section className="card p-7 shadow-sm">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-[14px] font-medium text-[var(--text)] mb-1.5">
+                Identifiant
+              </label>
               <input
                 required
-                autoComplete="current-password"
-                type={showPassword ? 'text' : 'password'}
-                value={motDePasse}
-                onChange={(e) => setMotDePasse(e.target.value)}
-                placeholder="Votre mot de passe"
-                className="min-h-12 min-w-0 flex-1 rounded-[10px] px-3 text-sm focus:outline-none"
+                autoComplete="username"
+                value={identifiant}
+                onChange={(e) => setIdentifiant(e.target.value)}
+                placeholder="Identifiant utilisateur"
+                className="w-full rounded-[var(--radius)] border border-[var(--border)] bg-white px-3.5 text-[15px] text-[var(--text)] transition-colors focus:border-[var(--accent)] focus:outline-none"
               />
-              <button
-                type="button"
-                className="flex h-12 w-12 items-center justify-center text-[var(--text-2)] hover:text-[var(--text)]"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Masquer' : 'Afficher'}
+            </div>
+
+            <div>
+              <label className="block text-[14px] font-medium text-[var(--text)] mb-1.5">
+                Mot de passe
+              </label>
+              <div className="relative flex rounded-[var(--radius)] border border-[var(--border)] bg-white transition-colors focus-within:border-[var(--accent)]">
+                <input
+                  required
+                  autoComplete="current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={motDePasse}
+                  onChange={(e) => setMotDePasse(e.target.value)}
+                  placeholder="••••••••"
+                  className="min-w-0 flex-1 bg-transparent px-3.5 text-[15px] text-[var(--text)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="flex h-11 w-11 items-center justify-center text-[var(--text-2)] hover:text-[var(--text)] transition-colors"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-[var(--radius)] bg-[var(--danger-bg)] p-3 text-[14px] text-[var(--danger)]"
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
-          </div>
+                <TriangleAlert size={16} className="shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-          {errorMsg && (
-            <div role="alert" className="flex items-center gap-2 rounded-[10px] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">
-              <TriangleAlert size={16} className="shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+            <Button
+              primary
+              className="w-full mt-2"
+              type="submit"
+              disabled={loading}
+            >
+              {loading ? 'Connexion en cours…' : 'Accéder à mon espace'}
+              <ArrowRight size={16} />
+            </Button>
+          </form>
+        </section>
 
-          <Button primary className="w-full mt-2" type="submit" disabled={loading}>
-            {loading ? 'Connexion en cours…' : 'Se connecter'}
-            <ArrowRight size={18} />
-          </Button>
-
-          <div className="mt-6 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)] leading-5">
-            <p className="font-semibold text-[var(--text)] mb-1">Comptes de test configurés :</p>
-            <p>• <strong>responsable1</strong> / MotDePasse123!</p>
-            <p>• <strong>agent1</strong> / MotDePasse123!</p>
-            <p>• <strong>parentA</strong> / MotDePasse123!</p>
-          </div>
-        </form>
-      </section>
+        {/* Footer discret */}
+        <p className="mt-8 text-center text-[12px] text-[var(--text-2)]">
+          Système sécurisé d'émargement · Afric'Éduc SchoolLogs
+        </p>
+      </div>
     </div>
   )
 }

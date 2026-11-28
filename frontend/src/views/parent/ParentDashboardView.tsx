@@ -5,9 +5,8 @@ import {
   QrCode,
   ArrowLeft,
   Clock,
-  MapPin,
   CheckCircle2,
-  RefreshCw,
+  Calendar,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Button, PageTitle, Pill } from '@/components/ui/common'
@@ -26,7 +25,6 @@ export function ParentDashboardView() {
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
-  // Charger la liste des enfants
   useEffect(() => {
     parentApi
       .getEnfants()
@@ -48,22 +46,18 @@ export function ParentDashboardView() {
     setBadgeCode(null)
     setBadgeError(null)
 
-    // Charger passages et anomalies pour cet enfant
     Promise.all([parentApi.getPassages(enfant.id), parentApi.getAnomalies(enfant.id)])
       .then(([passData, anomData]) => {
         setPassages(passData)
         setAnomalies(anomData)
       })
       .catch((err) => {
-        setErrorMsg(err.message || 'Erreur de chargement des données.')
+        setErrorMsg(err.message || 'Erreur lors du chargement des données.')
       })
   }
 
-  // Rafraîchissement automatique du code badge tournant
   useEffect(() => {
     if (!showBadgeModal || !selectedEnfant) return
-
-    let timer: any
 
     function fetchCode() {
       if (!selectedEnfant) return
@@ -82,10 +76,7 @@ export function ParentDashboardView() {
     }
 
     fetchCode()
-    // Rafraîchir toutes les 30 secondes
     const interval = setInterval(fetchCode, 30000)
-
-    // Compteur seconde par seconde
     const countdown = setInterval(() => {
       setSecondsRemaining((sec) => (sec > 0 ? sec - 1 : 0))
     }, 1000)
@@ -97,34 +88,37 @@ export function ParentDashboardView() {
   }, [showBadgeModal, selectedEnfant])
 
   if (loading) {
-    return <div className="p-8 text-center text-sm text-[var(--text-2)]">Chargement de votre espace parent…</div>
+    return (
+      <div className="flex h-64 items-center justify-center text-[14px] text-[var(--text-2)]">
+        Chargement de votre espace famille…
+      </div>
+    )
   }
 
   return (
-    <div className="mx-auto max-w-[500px] pb-24">
-      <PageTitle title="Espace Famille" note="Suivi en direct des passages de vos enfants" />
+    <div className="mx-auto max-w-[540px] space-y-6">
+      <PageTitle title="Espace Famille" note="Suivi des passages et accès badge de vos enfants" />
 
       {errorMsg && (
-        <div className="mb-4 rounded-[10px] bg-[var(--danger-bg)] p-3 text-sm text-[var(--danger)]">
+        <div className="rounded-[var(--radius)] bg-[var(--danger-bg)] p-3.5 text-[14px] text-[var(--danger)]">
           {errorMsg}
         </div>
       )}
 
-      {/* Sélection d'enfants si plusieurs enfants rattachés */}
+      {/* Onglets d'enfants si multiple */}
       {enfants.length > 1 && (
-        <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
+        <div className="flex gap-2 border-b border-[var(--border)] pb-2">
           {enfants.map((enf) => (
             <button
               key={enf.id}
               onClick={() => selectChild(enf)}
-              className={`flex-1 min-h-12 rounded-[10px] border px-4 text-left transition-colors ${
+              className={`rounded-[var(--radius)] px-4 py-2 text-[14px] font-medium transition-colors ${
                 selectedEnfant?.id === enf.id
-                  ? 'border-[var(--accent)] bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-white text-[var(--text-2)]'
+                  ? 'bg-[var(--accent-tint)] text-[var(--accent)]'
+                  : 'text-[var(--text-2)] hover:bg-white'
               }`}
             >
-              <p className="text-sm">{enf.nom}</p>
-              <p className="text-xs font-normal opacity-80">{enf.classe}</p>
+              {enf.nom}
             </button>
           ))}
         </div>
@@ -132,118 +126,122 @@ export function ParentDashboardView() {
 
       {selectedEnfant && (
         <>
-          {/* Fiche de l'enfant actif */}
-          <section className="card p-5 mb-5 flex items-center justify-between">
+          {/* Fiche de l'enfant */}
+          <section className="card p-6 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold">{selectedEnfant.nom}</h2>
-              <p className="text-xs text-[var(--text-2)] mt-0.5">
-                {selectedEnfant.classe} · {selectedEnfant.etablissement}
+              <h2 className="text-[18px] font-semibold text-[var(--text)]">{selectedEnfant.nom}</h2>
+              <p className="text-[14px] text-[var(--text-2)] mt-0.5">
+                Classe {selectedEnfant.classe} · {selectedEnfant.etablissement}
               </p>
             </div>
             <Button primary onClick={() => setShowBadgeModal(true)}>
               <QrCode size={18} />
-              Badge
+              Badge de passage
             </Button>
           </section>
 
-          {/* Modal / Vue Badge dynamique */}
+          {/* Affichage Badge dynamique sécurisé */}
           {showBadgeModal && (
-            <div className="card p-6 mb-6 text-center border-2 border-[var(--accent)]/30 bg-gradient-to-b from-[var(--accent-tint)]/20 to-white">
+            <section className="card p-7 text-center">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--accent)]">
-                  Code badge tournant
-                </span>
+                <span className="text-[13px] font-medium text-[var(--text-2)]">Badge sécurisé anti-copie</span>
                 <button
                   onClick={() => setShowBadgeModal(false)}
-                  className="text-xs text-[var(--text-2)] hover:text-black underline"
+                  className="text-[13px] text-[var(--text-2)] hover:text-[var(--text)] underline"
                 >
                   Fermer
                 </button>
               </div>
 
               {badgeError ? (
-                <div className="py-8 text-[var(--danger)]">
+                <div className="py-6 text-[var(--danger)]">
                   <AlertTriangle size={32} className="mx-auto mb-2" />
-                  <p className="text-sm font-medium">{badgeError}</p>
-                  <p className="text-xs text-[var(--text-2)] mt-1">
-                    Veuillez contacter l'établissement pour activer ou renouveler le badge.
-                  </p>
+                  <p className="text-[14px] font-medium">{badgeError}</p>
                 </div>
               ) : badgeCode ? (
-                <div>
-                  <div className="my-4 flex justify-center bg-white p-4 rounded-[12px] shadow-sm max-w-[240px] mx-auto border border-[var(--border)]">
+                <div className="space-y-4">
+                  <div className="mx-auto flex justify-center bg-white p-4 rounded-[12px] border border-[var(--border)] max-w-[240px]">
                     <QRCodeSVG value={badgeCode.code} size={200} level="M" />
                   </div>
-                  <div className="mt-3">
-                    <p className="text-xs text-[var(--text-2)]">Ce code change automatiquement toutes les 30s.</p>
-                    <p className="font-mono text-sm font-bold text-[var(--accent)] mt-1">
-                      Expire dans {secondsRemaining} seconde{secondsRemaining > 1 ? 's' : ''}
+                  <div className="space-y-1">
+                    <p className="text-[13px] text-[var(--text-2)]">Ce code dynamique est renouvelé automatiquement.</p>
+                    <p className="mono text-[14px] font-medium text-[var(--accent)]">
+                      Valable encore {secondsRemaining} seconde{secondsRemaining > 1 ? 's' : ''}
                     </p>
                   </div>
                 </div>
               ) : (
-                <div className="py-8 text-xs text-[var(--text-2)]">Génération du code sécurisé…</div>
+                <div className="py-8 text-[14px] text-[var(--text-2)]">Génération du code sécurisé…</div>
               )}
-            </div>
+            </section>
           )}
 
-          {/* Alertes & Anomalies */}
+          {/* Anomalies signalées */}
           {anomalies.length > 0 && (
-            <section className="mb-6">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)] mb-2 flex items-center gap-1.5">
-                <AlertTriangle size={14} className="text-[var(--warn)]" />
-                Événements à votre attention
+            <div className="space-y-3">
+              <h3 className="text-[14px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+                Notifications d'événements
               </h3>
               <div className="space-y-2">
                 {anomalies.map((anom) => (
                   <div
                     key={anom.id}
-                    className="card p-4 border-l-4 border-l-[var(--warn)] bg-white text-xs leading-5"
+                    className="card p-4 flex items-center justify-between border-l-4 border-l-[var(--warn)]"
                   >
-                    <div className="flex items-center justify-between font-semibold text-sm mb-1">
-                      <span className="capitalize">{anom.type.replace('_', ' ')}</span>
-                      <Pill tone={anom.etat === 'resolue' ? 'ok' : 'warn'}>{anom.etat}</Pill>
+                    <div>
+                      <p className="font-semibold text-[14px] capitalize text-[var(--text)]">
+                        {anom.type.replace(/_/g, ' ')}
+                      </p>
+                      <p className="text-[13px] text-[var(--text-2)] mt-0.5">
+                        Date : {anom.date_locale}
+                      </p>
                     </div>
-                    <p className="text-[var(--text-2)]">
-                      Date : {anom.date_locale} {anom.point_libelle && `· ${anom.point_libelle}`}
-                    </p>
+                    <Pill tone={anom.etat === 'resolue' ? 'ok' : 'warn'}>
+                      {anom.etat === 'resolue' ? 'Résolue' : 'En cours'}
+                    </Pill>
                   </div>
                 ))}
               </div>
-            </section>
+            </div>
           )}
 
-          {/* Historique des passages acceptés */}
-          <section>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-2)] mb-2">
-              Passages enregistrés
+          {/* Passages de l'enfant */}
+          <div className="space-y-3">
+            <h3 className="text-[14px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+              Historique des passages
             </h3>
+
             {passages.length === 0 ? (
-              <div className="card p-6 text-center text-xs text-[var(--text-2)]">
-                Aucun passage enregistré pour le moment.
+              <div className="card p-6 text-center text-[14px] text-[var(--text-2)]">
+                Aucun passage enregistré pour cet élève.
               </div>
             ) : (
-              <div className="card divide-y divide-[var(--border)]">
-                {passages.map((p) => (
-                  <div key={p.id} className="p-3.5 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-tint)] text-[var(--accent)]">
-                        <CheckCircle2 size={16} />
-                      </span>
-                      <div>
-                        <p className="font-semibold text-sm">{p.point_libelle || `Point #${p.point_id}`}</p>
-                        <p className="text-[var(--text-2)]">
-                          {new Date(p.heure_corrigee).toLocaleDateString()} à{' '}
-                          {new Date(p.heure_corrigee).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </p>
+              <div className="card divide-y divide-[var(--border)] overflow-hidden">
+                {passages.map((p) => {
+                  const dt = new Date(p.heure_corrigee)
+                  return (
+                    <div key={p.id} className="p-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-tint)] text-[var(--accent)]">
+                          <CheckCircle2 size={18} />
+                        </span>
+                        <div>
+                          <p className="font-medium text-[15px] text-[var(--text)]">
+                            {p.point_libelle || `Point de passage #${p.point_id}`}
+                          </p>
+                          <p className="text-[13px] text-[var(--text-2)]">
+                            {dt.toLocaleDateString()} à{' '}
+                            {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
                       </div>
+                      <Pill tone="ok">Validé</Pill>
                     </div>
-                    <Pill tone="ok">Validé</Pill>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
-          </section>
+          </div>
         </>
       )}
     </div>
