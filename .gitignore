@@ -1,0 +1,10 @@
+# Root gitignore
+.env
+*.db
+*.sqlite
+*.sqlite3
+**/__pycache__/
+*.pyc
+node_modules/
+backend/venv/
+.pytest_cache/

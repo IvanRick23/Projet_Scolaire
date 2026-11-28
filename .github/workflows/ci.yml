@@ -1,0 +1,30 @@
+name: Tests Backend & CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      run: |
+        cd backend
+        python -m pip install --upgrade pip
+        pip install fastapi uvicorn sqlalchemy alembic pydantic pydantic-settings python-multipart argon2-cffi apscheduler pytest httpx pytest-asyncio requests google-genai
+
+    - name: Run Pytest
+      run: |
+        cd backend
+        PYTHONPATH=. pytest tests/ -v
