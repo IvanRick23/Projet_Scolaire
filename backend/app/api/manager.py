@@ -5,8 +5,10 @@ from app.db import get_db
 from app.security.deps import require_role
 from app.models.entities import Eleve, Badge, PointControle, Fenetre, Passage, Anomalie, JournalAudit
 from app.api.schemas import EleveCreate, PointControleCreate, ItineraireFenetreCreate
+from app.api.schemas_params import ParametresUpdate
 from app.services.badges import issue_badge, update_badge_state, audit_log
 from app.services.summary import get_or_generate_summary
+from app.config import settings
 
 router = APIRouter(prefix="/responsable", tags=["Responsable d'établissement"])
 
@@ -180,3 +182,57 @@ def get_synthese(
     summary_data = get_or_generate_summary(db, classe, date)
     audit_log(db, user.id, "consultation_synthese", "syntheses", f"{classe}_{date}")
     return summary_data
+
+@router.get("/parametres")
+def get_parametres(
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    """
+    Récupère les paramètres de configuration du système.
+    """
+    return {
+        "nom_etablissement": "Lycée Leclerc Yaoundé",
+        "fuseau_horaire": settings.SCHOOL_TZ,
+        "delai_grace_minutes": settings.GRACE_MINUTES,
+        "validite_code_secondes": settings.CODE_VALIDITY_SECONDS,
+        "plafond_sms_par_jour": settings.SMS_DAILY_CAP_PER_STUDENT,
+        "seuil_horloge_suspecte_secondes": settings.CLOCK_SUSPECT_SECONDS,
+        "ia_modele": settings.AI_MODEL,
+        "ia_plafond_appels_jour": settings.AI_DAILY_CALL_CAP,
+        "ia_budget_quotidien": settings.AI_DAILY_BUDGET
+    }
+
+@router.put("/parametres")
+def update_parametres(
+    params: ParametresUpdate,
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    """
+    Met à jour les paramètres de configuration applicatifs.
+    """
+    if params.delai_grace_minutes is not None:
+        settings.GRACE_MINUTES = params.delai_grace_minutes
+    if params.validite_code_secondes is not None:
+        settings.CODE_VALIDITY_SECONDS = params.validite_code_secondes
+    if params.plafond_sms_par_jour is not None:
+        settings.SMS_DAILY_CAP_PER_STUDENT = params.plafond_sms_par_jour
+    if params.seuil_horloge_suspecte_secondes is not None:
+        settings.CLOCK_SUSPECT_SECONDS = params.seuil_horloge_suspecte_secondes
+    if params.ia_plafond_appels_jour is not None:
+        settings.AI_DAILY_CALL_CAP = params.ia_plafond_appels_jour
+
+    audit_log(db, user.id, "mise_a_jour_parametres", "parametres", "global")
+    return {
+        "statut": "succes",
+        "message": "Paramètres mis à jour avec succès.",
+        "parametres": {
+            "fuseau_horaire": settings.SCHOOL_TZ,
+            "delai_grace_minutes": settings.GRACE_MINUTES,
+            "validite_code_secondes": settings.CODE_VALIDITY_SECONDS,
+            "plafond_sms_par_jour": settings.SMS_DAILY_CAP_PER_STUDENT,
+            "seuil_horloge_suspecte_secondes": settings.CLOCK_SUSPECT_SECONDS,
+            "ia_plafond_appels_jour": settings.AI_DAILY_CALL_CAP
+        }
+    }

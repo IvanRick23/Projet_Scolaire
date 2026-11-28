@@ -20,7 +20,6 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
     headers.set('Content-Type', 'application/json')
   }
 
-  // Envoi sécurisé des cookies de session
   options.credentials = 'include'
   options.headers = headers
 
@@ -82,6 +81,12 @@ export const responsableApi = {
     request<any>(`/responsable/eleves/${eleveId}/badge`, { method: 'POST' }),
   changeBadgeState: (badgeId: number, action: 'suspendre' | 'reactiver' | 'perdu' | 'revoquer') =>
     request<any>(`/responsable/badges/${badgeId}/${action}`, { method: 'POST' }),
+  getParametres: () => request<any>('/responsable/parametres'),
+  updateParametres: (params: any) =>
+    request<any>('/responsable/parametres', {
+      method: 'PUT',
+      body: JSON.stringify(params),
+    }),
 }
 
 // Service Parent

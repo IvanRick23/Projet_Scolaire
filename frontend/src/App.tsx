@@ -9,7 +9,7 @@ import type { User } from '@/types'
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
-  const [responsableTab, setResponsableTab] = useState<'today' | 'eleves' | 'anomalies'>('today')
+  const [responsableTab, setResponsableTab] = useState<'today' | 'eleves' | 'anomalies' | 'parametres'>('today')
   const [online, setOnline] = useState(navigator.onLine)
   const [loading, setLoading] = useState(true)
 

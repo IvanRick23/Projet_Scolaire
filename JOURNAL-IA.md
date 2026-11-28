@@ -7,7 +7,9 @@ Ce document recense les outils d'IA utilisés, les tâches confiées, ainsi que 
 ## 1. Outils utilisés
 
 - **Antigravity (Google DeepMind)** : Agent d'orchestration et de développement full-stack.
-- **Modèle de référence** : Gemini 3.8 Flash / Gemini 2.5 Flash.
+- **Figma AI / Make & Assistant UI** : Génération et assistance pour les maquettes de conception visuelle du frontend.
+- **Modèle de référence produit** : Gemini 3.8 Flash / Gemini 2.5 Flash pour la synthèse assistée et l'émargement.
+- **Outils pour la capsule vidéo** : ElevenLabs (génération vocale off), CapCut / Descript (sous-titres incrustés et transitions).
 
 ---
 
@@ -18,6 +20,7 @@ Ce document recense les outils d'IA utilisés, les tâches confiées, ainsi que 
 - Implémentation des fonctions pures du domaine (`badge_code.py`, `clock.py`, `windows.py`, `anomalies.py`, `summary_numbers.py`).
 - Implémentation du service de synchronisation tolérant aux pannes avec sous-transactions SQLAlchemy (`begin_nested()`).
 - Conception des garde-fous stricts sur l'appel au LLM (schéma JSON, extraction regex, fallback gabarit, traçabilité des coûts).
+- Conception des maquettes assistées par IA pour le frontend : exploration initiale des écrans responsifs (panneau administrateur, borne de scan mobile et espace famille parent), rationalisation ergonomique et intégration Tailwind CSS v4.
 
 ---
 

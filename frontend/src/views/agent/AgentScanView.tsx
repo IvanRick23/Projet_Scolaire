@@ -2,19 +2,21 @@ import { useState, useEffect } from 'react'
 import {
   ScanLine,
   RefreshCw,
-  Wifi,
-  WifiOff,
+  Camera,
+  CameraOff,
   CheckCircle2,
   Clock,
   ArrowRight,
   ShieldCheck,
   Smartphone
 } from 'lucide-react'
+import { Html5Qrcode } from 'html5-qrcode'
 import { Button, PageTitle, Pill } from '@/components/ui/common'
 import { agentApi } from '@/api/client'
 import type { PointControle, PendingScanEvent } from '@/types'
 
 const LOCAL_STORAGE_KEY = 'schoollogs_agent_pending_scans'
+const QR_READER_ELEMENT_ID = 'qr-camera-stream'
 
 export function AgentScanView() {
   const [points, setPoints] = useState<PointControle[]>([])
@@ -24,6 +26,11 @@ export function AgentScanView() {
   const [syncing, setSyncing] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  // Scanner Caméra
+  const [cameraActive, setCameraActive] = useState(false)
+  const [scannerInstance, setScannerInstance] = useState<Html5Qrcode | null>(null)
+  const [cameraError, setCameraError] = useState<string | null>(null)
 
   useEffect(() => {
     const handleOnline = () => setOnline(true)
@@ -57,6 +64,9 @@ export function AgentScanView() {
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      if (scannerInstance && scannerInstance.isScanning) {
+        scannerInstance.stop().catch(() => {})
+      }
     }
   }, [])
 
@@ -69,9 +79,8 @@ export function AgentScanView() {
     setTimeout(() => setToastMessage(null), 3000)
   }
 
-  function handleRegisterScan(e?: React.FormEvent) {
-    if (e) e.preventDefault()
-    const code = codeScanInput.trim()
+  function handleRegisterScanCode(codeText: string) {
+    const code = codeText.trim()
     if (!code || !selectedPointId) return
 
     const point = points.find((p) => p.id === selectedPointId)
@@ -87,6 +96,42 @@ export function AgentScanView() {
     setPendingQueue((prev) => [newEvent, ...prev])
     setCodeScanInput('')
     showToast(`Passage enregistré (${point?.libelle}).`)
+  }
+
+  // Démarrer la vraie caméra
+  async function toggleCamera() {
+    setCameraError(null)
+
+    if (cameraActive) {
+      if (scannerInstance && scannerInstance.isScanning) {
+        await scannerInstance.stop().catch(() => {})
+      }
+      setCameraActive(false)
+      return
+    }
+
+    try {
+      const html5QrCode = new Html5Qrcode(QR_READER_ELEMENT_ID)
+      setScannerInstance(html5QrCode)
+      setCameraActive(true)
+
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: { width: 220, height: 220 },
+        },
+        (decodedText) => {
+          handleRegisterScanCode(decodedText)
+        },
+        () => {
+          // Callback d'erreur silencieux pendant la détection frame par frame
+        }
+      )
+    } catch (err: any) {
+      setCameraError(err.message || 'Impossible d’accéder à la caméra.')
+      setCameraActive(false)
+    }
   }
 
   async function handleSync() {
@@ -141,7 +186,7 @@ export function AgentScanView() {
   const enAttenteCount = pendingQueue.filter((e) => e.statut === 'en_attente').length
 
   return (
-    <div className="mx-auto max-w-[540px] space-y-6">
+    <div className="mx-auto max-w-[540px] space-y-5">
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 rounded-[var(--radius)] bg-[var(--text)] text-white px-4 py-3 shadow-lg text-[14px]">
           {toastMessage}
@@ -149,10 +194,10 @@ export function AgentScanView() {
       )}
 
       <div>
-        <PageTitle
-          title="Terminal de Scan"
-          note="Enregistrement des passages avec tolérance aux coupures réseau"
-        />
+        <h1 className="text-[20px] sm:text-[22px] font-semibold text-[var(--text)]">Terminal de Scan</h1>
+        <p className="text-[13px] sm:text-[14px] text-[var(--text-2)] mt-0.5">
+          Enregistrement des passages avec tolérance aux coupures réseau
+        </p>
       </div>
 
       {/* Sélection point de contrôle */}
@@ -173,20 +218,60 @@ export function AgentScanView() {
         </select>
       </section>
 
-      {/* Cadre de lecture caméra / douchette */}
-      <section className="card p-8 text-center bg-[#1A201C] text-white rounded-[14px] shadow-sm">
-        <div className="relative mx-auto flex h-48 w-48 flex-col items-center justify-center rounded-[12px] border border-white/20 bg-black/20">
-          <ScanLine size={44} className="text-[var(--accent-tint)] opacity-90 animate-pulse" />
-          <span className="mt-3 text-[12px] tracking-wide text-white/60">PRÊT POUR LA LECTURE</span>
+      {/* Cadre de lecture caméra & Scanner interactif */}
+      <section className="card p-5 text-center bg-[#181D19] text-white rounded-[14px] shadow-sm overflow-hidden">
+        {/* Conteneur vidéo pour html5-qrcode */}
+        <div className="relative mx-auto flex flex-col items-center justify-center min-h-[220px] max-w-[320px] rounded-[12px] border border-white/20 bg-black/40 overflow-hidden">
+          <div id={QR_READER_ELEMENT_ID} className={`w-full ${cameraActive ? 'block' : 'hidden'}`} />
+
+          {!cameraActive && (
+            <div className="py-8 px-4 flex flex-col items-center">
+              <ScanLine size={44} className="text-[var(--accent-tint)] opacity-80 mb-2" />
+              <span className="text-[12px] tracking-wider text-white/70 uppercase font-medium">
+                Prêt pour la lecture
+              </span>
+              <p className="text-[11px] text-white/50 mt-1 max-w-[220px]">
+                Activez la caméra ou utilisez la saisie manuelle / douchette ci-dessous
+              </p>
+            </div>
+          )}
         </div>
 
-        <form onSubmit={handleRegisterScan} className="mt-6 flex gap-2">
+        {cameraError && (
+          <p className="text-[12px] text-[var(--danger)] bg-[var(--danger-bg)]/20 p-2 rounded mt-3">
+            {cameraError}
+          </p>
+        )}
+
+        {/* Bouton activation caméra */}
+        <div className="mt-4 flex justify-center">
+          <button
+            type="button"
+            onClick={toggleCamera}
+            className={`flex items-center gap-2 rounded-[var(--radius)] px-4 py-2 text-[13px] font-medium transition-colors ${
+              cameraActive
+                ? 'bg-white/20 text-white hover:bg-white/30'
+                : 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]'
+            }`}
+          >
+            {cameraActive ? <CameraOff size={16} /> : <Camera size={16} />}
+            <span>{cameraActive ? 'Désactiver la caméra' : 'Activer la caméra du téléphone'}</span>
+          </button>
+        </div>
+
+        {/* Saisie code badge ou douchette */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleRegisterScanCode(codeScanInput)
+          }}
+          className="mt-5 flex gap-2"
+        >
           <input
-            autoFocus
             value={codeScanInput}
             onChange={(e) => setCodeScanInput(e.target.value)}
             placeholder="Scannez ou saisissez le code du badge…"
-            className="flex-1 rounded-[var(--radius)] bg-white/10 border border-white/20 px-3.5 text-[14px] text-white placeholder-white/40 focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 h-11 rounded-[var(--radius)] bg-white/10 border border-white/20 px-3.5 text-[14px] text-white placeholder-white/40 focus:outline-none focus:border-[var(--accent)]"
           />
           <Button
             primary
@@ -200,28 +285,28 @@ export function AgentScanView() {
       </section>
 
       {/* État file d'attente locale et synchronisation */}
-      <section className="card p-5 flex items-center justify-between">
+      <section className="card p-4 sm:p-5 flex items-center justify-between">
         <div>
-          <p className="font-semibold text-[15px] text-[var(--text)]">
+          <p className="font-semibold text-[14px] sm:text-[15px] text-[var(--text)]">
             {enAttenteCount} scan{enAttenteCount > 1 ? 's' : ''} en attente
           </p>
-          <p className="text-[13px] text-[var(--text-2)]">Conservé localement sur cet appareil</p>
+          <p className="text-[12px] text-[var(--text-2)]">Conservé localement sur cet appareil</p>
         </div>
         <Button
           primary
           onClick={handleSync}
           disabled={syncing || enAttenteCount === 0}
-          className="!min-h-11"
+          className="!min-h-10 !px-4 !text-[13px]"
         >
-          <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
-          {syncing ? 'Synchronisation…' : 'Synchroniser'}
+          <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
+          {syncing ? 'Envoi…' : 'Synchroniser'}
         </Button>
       </section>
 
       {/* Journal des scans récents */}
       <div>
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-[14px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+        <div className="flex items-center justify-between mb-2.5 px-1">
+          <h2 className="text-[13px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
             Historique récent
           </h2>
           {pendingQueue.length > 0 && (
@@ -235,22 +320,22 @@ export function AgentScanView() {
         </div>
 
         {pendingQueue.length === 0 ? (
-          <div className="card p-6 text-center text-[14px] text-[var(--text-2)]">
+          <div className="card p-6 text-center text-[13px] text-[var(--text-2)]">
             Aucun scan enregistré sur cette session.
           </div>
         ) : (
           <div className="card divide-y divide-[var(--border)] overflow-hidden">
             {pendingQueue.slice(0, 10).map((item) => (
-              <div key={item.event_id} className="p-4 flex items-center justify-between gap-3 text-[14px]">
+              <div key={item.event_id} className="p-3.5 flex items-center justify-between gap-3 text-[13px]">
                 <div className="overflow-hidden">
-                  <p className="mono font-medium text-[var(--text)] truncate max-w-[280px]">
+                  <p className="mono font-medium text-[var(--text)] truncate max-w-[260px]">
                     {item.code}
                   </p>
-                  <p className="text-[12px] text-[var(--text-2)] mt-0.5">
+                  <p className="text-[11px] text-[var(--text-2)] mt-0.5">
                     {item.point_libelle} · {new Date(item.heure_locale).toLocaleTimeString()}
                   </p>
                   {item.motif && (
-                    <p className="text-[12px] text-[var(--danger)] mt-0.5">Motif : {item.motif}</p>
+                    <p className="text-[11px] text-[var(--danger)] mt-0.5">Motif : {item.motif}</p>
                   )}
                 </div>
                 <Pill
