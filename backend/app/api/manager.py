@@ -1,14 +1,29 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.db import get_db
 from app.security.deps import require_role
-from app.models.entities import Eleve, Badge, PointControle, Fenetre, Passage, Anomalie, JournalAudit
+from app.models.entities import (
+    Eleve, Badge, PointControle, Fenetre, Passage,
+    Anomalie, JournalAudit, ExceptionPlanning, ParentEleve
+)
 from app.api.schemas import EleveCreate, PointControleCreate, ItineraireFenetreCreate
 from app.api.schemas_params import ParametresUpdate
 from app.services.badges import issue_badge, update_badge_state, audit_log
 from app.services.summary import get_or_generate_summary
+from app.services.params import get_system_params, update_system_params
+from app.domain.windows import local_date_str
 from app.config import settings
+
+class ResolveAnomalyInput(BaseModel):
+    commentaire: str = Field(..., min_length=2, max_length=500)
+
+class ExceptionCreateInput(BaseModel):
+    date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    type: str = Field(..., pattern=r"^(ferie|absence_justifiee|sortie_anticipee)$")
+    eleve_id: Optional[int] = None
+    classe: Optional[str] = None
 
 router = APIRouter(prefix="/responsable", tags=["Responsable d'établissement"])
 
@@ -128,24 +143,48 @@ def get_passages(
     user = Depends(require_role("responsable")),
     db: Session = Depends(get_db)
 ):
+    sys_params = get_system_params(db)
+    school_tz = sys_params.fuseau_horaire
     q = db.query(Passage)
     if eleve_id:
         q = q.join(Badge).filter(Badge.eleve_id == eleve_id)
-    passages = q.order_by(Passage.id.desc()).limit(limit).all()
-    return [
-        {
+    passages = q.order_by(Passage.id.desc()).limit(limit * 3 if date else limit).all()
+
+    result = []
+    for p in passages:
+        p_date = local_date_str(p.heure_corrigee, school_tz)
+        if date and p_date != date:
+            continue
+
+        eleve = p.badge.eleve if (p.badge and p.badge.eleve) else None
+        parents_info = []
+        if eleve:
+            assocs = db.query(ParentEleve).filter(ParentEleve.eleve_id == eleve.id).all()
+            parents_info = [
+                {"id": a.parent.id, "identifiant": a.parent.identifiant}
+                for a in assocs if a.parent
+            ]
+
+        result.append({
             "id": p.id,
             "badge_id": p.badge_id,
+            "eleve_id": eleve.id if eleve else None,
+            "eleve_nom": eleve.nom if eleve else None,
+            "eleve_classe": eleve.classe if eleve else None,
+            "parents": parents_info,
             "point_id": p.point_id,
             "point_libelle": p.point.libelle if p.point else f"Point #{p.point_id}",
-            "eleve_nom": p.badge.eleve.nom if (p.badge and p.badge.eleve) else None,
             "statut": p.statut,
             "motif_rejet": p.motif_rejet,
+            "heure_locale": p.heure_locale.isoformat(),
             "heure_corrigee": p.heure_corrigee.isoformat(),
-            "horloge_suspecte": p.horloge_suspecte
-        }
-        for p in passages
-    ]
+            "ecart_horloge_s": p.ecart_horloge_s,
+            "horloge_suspecte": p.horloge_suspecte,
+            "date_locale": p_date
+        })
+        if len(result) >= limit:
+            break
+    return result
 
 @router.get("/anomalies")
 def get_anomalies(
@@ -161,20 +200,105 @@ def get_anomalies(
     if etat:
         q = q.filter(Anomalie.etat == etat)
     anomalies = q.order_by(Anomalie.id.desc()).limit(limit).all()
-    return [
-        {
+
+    result = []
+    for a in anomalies:
+        parents_info = []
+        if a.eleve:
+            assocs = db.query(ParentEleve).filter(ParentEleve.eleve_id == a.eleve.id).all()
+            parents_info = [
+                {"id": ass.parent.id, "identifiant": ass.parent.identifiant}
+                for ass in assocs if ass.parent
+            ]
+        result.append({
             "id": a.id,
             "eleve_id": a.eleve_id,
             "eleve_nom": a.eleve.nom if a.eleve else f"Élève #{a.eleve_id}",
+            "eleve_classe": a.eleve.classe if a.eleve else None,
+            "parents": parents_info,
             "point_id": a.point_id,
-            "point_libelle": a.point.libelle if a.point else f"Point #{a.point_id}",
+            "point_libelle": a.point.libelle if a.point else (f"Point #{a.point_id}" if a.point_id else None),
             "type": a.type,
             "date_locale": a.date_locale,
             "etat": a.etat,
+            "commentaire_resolution": a.commentaire_resolution,
             "passage_id": a.passage_id
+        })
+    return result
+
+@router.post("/anomalies/{id}/resoudre")
+def resolve_anomalie(
+    id: int,
+    body: ResolveAnomalyInput,
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    anom = db.query(Anomalie).filter(Anomalie.id == id).first()
+    if not anom:
+        raise HTTPException(status_code=404, detail={"erreur": {"code": "non_trouve", "message": "Anomalie introuvable."}})
+    anom.etat = "resolue"
+    anom.commentaire_resolution = body.commentaire.strip()
+    db.commit()
+    audit_log(db, user.id, "resolution_anomalie", "anomalies", str(anom.id))
+    return {
+        "id": anom.id,
+        "etat": anom.etat,
+        "commentaire_resolution": anom.commentaire_resolution
+    }
+
+@router.get("/exceptions")
+def list_exceptions(
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    exceps = db.query(ExceptionPlanning).order_by(ExceptionPlanning.date.desc()).all()
+    return [
+        {
+            "id": e.id,
+            "date": e.date,
+            "type": e.type,
+            "eleve_id": e.eleve_id,
+            "classe": e.classe
         }
-        for a in anomalies
+        for e in exceps
     ]
+
+@router.post("/exceptions")
+def create_exception(
+    body: ExceptionCreateInput,
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    excep = ExceptionPlanning(
+        date=body.date,
+        type=body.type,
+        eleve_id=body.eleve_id,
+        classe=body.classe or None
+    )
+    db.add(excep)
+    db.commit()
+    db.refresh(excep)
+    audit_log(db, user.id, "creation_exception", "exceptions", str(excep.id))
+    return {
+        "id": excep.id,
+        "date": excep.date,
+        "type": excep.type,
+        "eleve_id": excep.eleve_id,
+        "classe": excep.classe
+    }
+
+@router.delete("/exceptions/{id}")
+def delete_exception(
+    id: int,
+    user = Depends(require_role("responsable")),
+    db: Session = Depends(get_db)
+):
+    excep = db.query(ExceptionPlanning).filter(ExceptionPlanning.id == id).first()
+    if not excep:
+        raise HTTPException(status_code=404, detail={"erreur": {"code": "non_trouve", "message": "Exception introuvable."}})
+    db.delete(excep)
+    db.commit()
+    return {"success": True}
 
 @router.get("/synthese")
 def get_synthese(
@@ -193,18 +317,21 @@ def get_parametres(
     db: Session = Depends(get_db)
 ):
     """
-    Récupère les paramètres de configuration du système.
+    Récupère les paramètres de configuration persistés du système.
     """
+    sys_params = get_system_params(db)
     return {
-        "nom_etablissement": "Lycée Leclerc Yaoundé",
-        "fuseau_horaire": settings.SCHOOL_TZ,
-        "delai_grace_minutes": settings.GRACE_MINUTES,
-        "validite_code_secondes": settings.CODE_VALIDITY_SECONDS,
-        "plafond_sms_par_jour": settings.SMS_DAILY_CAP_PER_STUDENT,
-        "seuil_horloge_suspecte_secondes": settings.CLOCK_SUSPECT_SECONDS,
+        "nom_etablissement": sys_params.nom_etablissement,
+        "fuseau_horaire": sys_params.fuseau_horaire,
+        "delai_grace_minutes": sys_params.delai_grace_minutes,
+        "validite_code_secondes": sys_params.validite_code_secondes,
+        "plafond_sms_par_jour": sys_params.plafond_sms_par_jour,
+        "seuil_horloge_suspecte_secondes": sys_params.seuil_horloge_suspecte_secondes,
         "ia_modele": settings.AI_MODEL,
-        "ia_plafond_appels_jour": settings.AI_DAILY_CALL_CAP,
-        "ia_budget_quotidien": settings.AI_DAILY_BUDGET
+        "ia_plafond_appels_jour": sys_params.ia_plafond_appels_jour,
+        "ia_budget_quotidien": settings.AI_DAILY_BUDGET,
+        "heure_bascule_entree": sys_params.heure_bascule_entree,
+        "heure_bascule_sortie": sys_params.heure_bascule_sortie,
     }
 
 @router.put("/parametres")
@@ -214,29 +341,22 @@ def update_parametres(
     db: Session = Depends(get_db)
 ):
     """
-    Met à jour les paramètres de configuration applicatifs.
+    Met à jour de manière persistante les paramètres de configuration applicatifs.
     """
-    if params.delai_grace_minutes is not None:
-        settings.GRACE_MINUTES = params.delai_grace_minutes
-    if params.validite_code_secondes is not None:
-        settings.CODE_VALIDITY_SECONDS = params.validite_code_secondes
-    if params.plafond_sms_par_jour is not None:
-        settings.SMS_DAILY_CAP_PER_STUDENT = params.plafond_sms_par_jour
-    if params.seuil_horloge_suspecte_secondes is not None:
-        settings.CLOCK_SUSPECT_SECONDS = params.seuil_horloge_suspecte_secondes
-    if params.ia_plafond_appels_jour is not None:
-        settings.AI_DAILY_CALL_CAP = params.ia_plafond_appels_jour
-
+    sys_params = update_system_params(db, params.model_dump(exclude_none=True))
     audit_log(db, user.id, "mise_a_jour_parametres", "parametres", "global")
     return {
         "statut": "succes",
-        "message": "Paramètres mis à jour avec succès.",
+        "message": "Paramètres enregistrés et appliqués avec succès.",
         "parametres": {
-            "fuseau_horaire": settings.SCHOOL_TZ,
-            "delai_grace_minutes": settings.GRACE_MINUTES,
-            "validite_code_secondes": settings.CODE_VALIDITY_SECONDS,
-            "plafond_sms_par_jour": settings.SMS_DAILY_CAP_PER_STUDENT,
-            "seuil_horloge_suspecte_secondes": settings.CLOCK_SUSPECT_SECONDS,
-            "ia_plafond_appels_jour": settings.AI_DAILY_CALL_CAP
+            "nom_etablissement": sys_params.nom_etablissement,
+            "fuseau_horaire": sys_params.fuseau_horaire,
+            "delai_grace_minutes": sys_params.delai_grace_minutes,
+            "validite_code_secondes": sys_params.validite_code_secondes,
+            "plafond_sms_par_jour": sys_params.plafond_sms_par_jour,
+            "seuil_horloge_suspecte_secondes": sys_params.seuil_horloge_suspecte_secondes,
+            "ia_plafond_appels_jour": sys_params.ia_plafond_appels_jour,
+            "heure_bascule_entree": sys_params.heure_bascule_entree,
+            "heure_bascule_sortie": sys_params.heure_bascule_sortie,
         }
     }

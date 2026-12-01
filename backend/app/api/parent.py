@@ -5,6 +5,7 @@ from app.db import get_db
 from app.security.deps import require_role, get_current_user, get_owned_student
 from app.models.entities import ParentEleve, Passage, Anomalie, Badge, Eleve
 from app.domain.badge_code import build_code, build_totp_6digits
+from app.services.params import get_system_params
 from app.config import settings
 
 router = APIRouter(tags=["Espace Parent"])
@@ -92,10 +93,12 @@ def get_badge_code_for_display(
             detail={"erreur": {"code": "badge_indisponible", "message": "Aucun badge actif disponible pour cet élève."}}
         )
 
+    sys_params = get_system_params(db)
+    validite_sec = sys_params.validite_code_secondes
     now_ts = int(time.time())
     code = build_code(badge.public_id, badge.secret, now_ts)
     code_court = build_totp_6digits(badge.secret, now_ts, time_step=10)
-    valable_jusqu_a = now_ts + 25
+    valable_jusqu_a = now_ts + validite_sec
 
     return {
         "eleve_id": eleve.id,
@@ -103,6 +106,6 @@ def get_badge_code_for_display(
         "code": code,
         "code_court": code_court,
         "valable_jusqu_a": valable_jusqu_a,
-        "validite_secondes": 25,
+        "validite_secondes": validite_sec,
         "validite_code_court": 10
     }

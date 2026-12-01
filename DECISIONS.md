@@ -118,4 +118,30 @@ Pour enrichir la vision produit et préparer le passage à l'échelle supérieur
 5. **Génération de registres officiels certifiés (PDF/A & CSV)** :
    - *Conformité réglementaire* : Export en un clic du registre journalier ou mensuel d'appel, signé cryptographiquement avec horodatage certifié, prêt pour l'archivage légal ou l'inspection académique.
 
+---
+
+## Décision 10 : Ordre chronologique FIFO de synchronisation et résolution automatique des conflits hors-ligne
+
+- **Option retenue** :
+  1. **Ordre d'envoi et de traitement FIFO strict (du plus ancien au plus récent)** : Le terminal agent trie les événements en file d'attente par `heure_locale` croissante avant l'envoi, et le serveur `process_sync_batch` re-trie systématiquement le lot par ordre chronologique croissant avant traitement. Cela garantit la cohérence causale (ex: l'entrée est toujours évaluée avant la sortie).
+  2. **Évaluation de la fraîcheur à l'instant réel du scan** : Un code scanné hors-ligne alors qu'il était frais (`|heure_corrigee - iat| <= validite_code_secondes`) est accepté même s'il est synchronisé des heures plus tard. En revanche, un code déjà expiré au moment du scan est rejeté avec le motif `code_expire`.
+  3. **Résolution automatique des conflits courants** :
+     - *Double scan technique en perte réseau (< 15 secondes sur le même point)* : L'anomalie `double_scan` est automatiquement classée `resolue` avec le motif technique de fusion et **aucune notification parentale** n'est émise pour éviter de paniquer ou spammer les familles. Entre 15s et 60s, une seule alerte est émise par jour et par point.
+     - *Régularisation automatique d'une absence par synchronisation différée* : Si la tâche d'arrière-plan a ouvert une anomalie `passage_manquant` pendant que l'agent était hors-ligne, l'arrivée ultérieure du scan réel clôture automatiquement l'anomalie (`etat = "resolue"`) et y rattache le passage.
+     - *Déduplication des anomalies répétitives* : Un badge `suspendu`/`perdu`/`révoqué` scanné plusieurs fois de suite hors-ligne ne génère qu'une seule anomalie et une seule notification `badge_non_actif` par élève, point et jour.
+- **Option écartée** : Traiter les lots en ordre LIFO (plus récent d'abord) ou émettre une notification brute à chaque événement d'erreur en rafale.
+- **Raison** : En conditions de réseau instable au Cameroun, les agents appuient parfois plusieurs fois ou subissent des latences d'affichage. Le tri FIFO et l'auto-résolution des conflits protègent la fiabilité des données tout en préservant les parents des fausses alertes.
+
+---
+
+## Décision 11 : Calendrier scolaire strict, réinitialisation quotidienne et bascule automatique du terminal Agent
+
+- **Option retenue** :
+  1. **Filtrage strict par date et remise à zéro quotidienne** : La vue « Aujourd'hui » et l'API `/responsable/passages?date=YYYY-MM-DD` filtrent strictement sur la date locale de l'établissement (`Africa/Douala`). Chaque nouvelle journée démarre automatiquement avec une liste vierge prête pour les nouveaux enregistrements, tout en permettant de consulter l'historique via le sélecteur de calendrier.
+  2. **Calendrier des exceptions** : Les jours fériés (`ferie`), absences justifiées (`absence_justifiee`) et sorties anticipées (`sortie_anticipee`) suspendent la génération d'anomalies aussi bien dans le scheduler que lors de la synchronisation en direct, et respectent `jours` (`1..5`).
+  3. **Bascule automatique du point de contrôle de l'agent** : Le responsable configure dans les paramètres persistés `heure_bascule_entree` (ex: `06:00`) et `heure_bascule_sortie` (ex: `12:00`). Le terminal agent télécharge et met en cache ces horaires pour basculer automatiquement de « Portail Entrée » à « Portail Sortie » (et inversement) même hors-ligne.
+- **Option écartée** : Laisser les passages de la veille s'accumuler sur l'écran d'accueil ou obliger l'agent à changer manuellement de portail à midi.
+- **Raison** : Réduit drastiquement les erreurs humaines au portail aux heures de pointe (matin vs sortie des classes) et offre une lecture claire et quotidienne au chef d'établissement.
+
+
 

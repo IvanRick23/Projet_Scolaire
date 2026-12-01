@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     SCHOOL_TZ: str = "Africa/Douala"
     SESSION_TTL_HOURS: int = 8
     LOGIN_MAX_ATTEMPTS: int = 5
-    CODE_VALIDITY_SECONDS: int = 60
+    CODE_VALIDITY_SECONDS: int = 25
     CLOCK_SUSPECT_SECONDS: int = 600
     GRACE_MINUTES: int = 10
     SMS_DAILY_CAP_PER_STUDENT: int = 2

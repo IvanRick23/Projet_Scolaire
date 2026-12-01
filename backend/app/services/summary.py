@@ -9,6 +9,7 @@ from app.domain.summary_numbers import compute_numbers
 from app.ai.template import render_template_summary
 from app.ai.cost import validate_text_numbers_against_chiffres, compute_call_cost
 from app.ai.client import call_gemini_model
+from app.services.params import get_system_params
 from app.config import settings
 
 def compute_summary_footprint(chiffres: Dict[str, Any], model_name: str, prompt_version: str = "v1") -> str:
@@ -55,8 +56,12 @@ def get_or_generate_summary(db: Session, classe: str, date_str: str) -> Dict[str
     points = db.query(PointControle).all()
     points_map = {pt.id: {"id": pt.id, "type": pt.type} for pt in points}
 
+    sys_params = get_system_params(db)
+    school_tz = sys_params.fuseau_horaire
+    ai_call_cap = sys_params.ia_plafond_appels_jour
+
     # Calcul pur des chiffres
-    chiffres = compute_numbers(classe, date_str, eleves_dict, passages_dict, fenetres_dict, anomalies_dict, points_map, settings.SCHOOL_TZ)
+    chiffres = compute_numbers(classe, date_str, eleves_dict, passages_dict, fenetres_dict, anomalies_dict, points_map, school_tz)
 
     # Étape 2 : Empreinte et vérification du Cache
     empreinte = compute_summary_footprint(chiffres, settings.AI_MODEL)
@@ -128,7 +133,7 @@ def get_or_generate_summary(db: Session, classe: str, date_str: str) -> Dict[str
     nb_appels = len(appels_du_jour)
     budget_consomme = sum(a.cout_estime for a in appels_du_jour)
 
-    if nb_appels >= settings.AI_DAILY_CALL_CAP or budget_consomme >= settings.AI_DAILY_BUDGET:
+    if nb_appels >= ai_call_cap or budget_consomme >= settings.AI_DAILY_BUDGET:
         texte_gabarit = render_template_summary(chiffres)
         appel_plafond = AppelIA(
             modele=settings.AI_MODEL,

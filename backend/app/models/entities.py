@@ -173,6 +173,7 @@ class Anomalie(Base):
     date_locale = Column(String(10), nullable=False) # YYYY-MM-DD
     passage_id = Column(Integer, ForeignKey("passages.id", ondelete="SET NULL"), nullable=True)
     etat = Column(String(20), default="ouverte", nullable=False) # ouverte, resolue
+    commentaire_resolution = Column(Text, nullable=True)
     cree_le = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
 
     __table_args__ = (
@@ -243,3 +244,17 @@ class JournalAudit(Base):
     ressource = Column(String(50), nullable=False)
     ressource_id = Column(String(50), nullable=True)
     date = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+class ParametresSysteme(Base):
+    __tablename__ = "parametres_systeme"
+
+    id = Column(Integer, primary_key=True, default=1)
+    nom_etablissement = Column(String(150), default="École Primaire Leclerc Yaoundé", nullable=False)
+    fuseau_horaire = Column(String(50), default="Africa/Douala", nullable=False)
+    delai_grace_minutes = Column(Integer, default=10, nullable=False)
+    validite_code_secondes = Column(Integer, default=25, nullable=False)
+    plafond_sms_par_jour = Column(Integer, default=2, nullable=False)
+    seuil_horloge_suspecte_secondes = Column(Integer, default=600, nullable=False)
+    ia_plafond_appels_jour = Column(Integer, default=20, nullable=False)
+    heure_bascule_entree = Column(String(5), default="06:00", nullable=False)
+    heure_bascule_sortie = Column(String(5), default="12:00", nullable=False)

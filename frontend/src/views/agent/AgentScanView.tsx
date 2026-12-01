@@ -13,14 +13,51 @@ import {
 import { Html5Qrcode } from 'html5-qrcode'
 import { Button, PageTitle, Pill } from '@/components/ui/common'
 import { agentApi } from '@/api/client'
-import type { PointControle, PendingScanEvent } from '@/types'
+import type { PointControle, PendingScanEvent, AgentConfig } from '@/types'
 
 const LOCAL_STORAGE_KEY = 'schoollogs_agent_pending_scans'
+const AGENT_CONFIG_CACHE_KEY = 'schoollogs_agent_config_cache'
 const QR_READER_ELEMENT_ID = 'qr-camera-stream'
+
+const MOTIF_LABELS: Record<string, string> = {
+  code_expire: 'Code expiré au moment du scan',
+  badge_non_actif: 'Badge suspendu, perdu ou révoqué',
+  code_deja_utilise: 'Code déjà utilisé (anti-rejeu)',
+  code_invalide_ou_expire: 'Code à 6 chiffres invalide ou expiré',
+  signature_invalide: 'Signature cryptographique invalide',
+  code_illisible: 'Format de badge non reconnu',
+}
+
+function getTargetPortalType(cfg: AgentConfig): 'portail_entree' | 'portail_sortie' {
+  const now = new Date()
+  let hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  try {
+    const parts = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: cfg.fuseau_horaire || 'Africa/Douala',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now)
+    const h = parts.find((p) => p.type === 'hour')?.value
+    const m = parts.find((p) => p.type === 'minute')?.value
+    if (h && m) hhmm = `${h}:${m}`
+  } catch {}
+  return hhmm >= cfg.heure_bascule_entree && hhmm < cfg.heure_bascule_sortie
+    ? 'portail_entree'
+    : 'portail_sortie'
+}
 
 export function AgentScanView() {
   const [points, setPoints] = useState<PointControle[]>([])
   const [selectedPointId, setSelectedPointId] = useState<number | null>(null)
+  const [agentConfig, setAgentConfig] = useState<AgentConfig>({
+    fuseau_horaire: 'Africa/Douala',
+    heure_bascule_entree: '06:00',
+    heure_bascule_sortie: '12:00',
+    validite_code_secondes: 25,
+  })
+  const [autoModeType, setAutoModeType] = useState<'portail_entree' | 'portail_sortie' | null>(null)
+  const [manualOverridePhase, setManualOverridePhase] = useState<string | null>(null)
   const [pendingQueue, setPendingQueue] = useState<PendingScanEvent[]>([])
   const [codeScanInput, setCodeScanInput] = useState('')
   const [syncing, setSyncing] = useState(false)
@@ -42,9 +79,14 @@ export function AgentScanView() {
     if (saved) {
       try {
         setPendingQueue(JSON.parse(saved))
-      } catch (e) {
-        // Ignorer
-      }
+      } catch (e) {}
+    }
+
+    const savedConfig = localStorage.getItem(AGENT_CONFIG_CACHE_KEY)
+    if (savedConfig) {
+      try {
+        setAgentConfig(JSON.parse(savedConfig))
+      } catch (e) {}
     }
 
     const savedPoints = localStorage.getItem('schoollogs_points_cache')
@@ -53,28 +95,30 @@ export function AgentScanView() {
         const pts = JSON.parse(savedPoints)
         if (pts.length > 0) {
           setPoints(pts)
-          setSelectedPointId(pts[0].id)
         }
       } catch (e) {}
     }
 
-    agentApi
-      .getPoints()
-      .then((data) => {
-        setPoints(data)
-        localStorage.setItem('schoollogs_points_cache', JSON.stringify(data))
-        if (data.length > 0) setSelectedPointId(data[0].id)
-      })
-      .catch(() => {
-        if (!savedPoints) {
-          const fallback = [
-            { id: 1, etablissement: 'Lycée Leclerc', libelle: 'Portail Entrée', type: 'portail_entree' as const },
-            { id: 2, etablissement: 'Lycée Leclerc', libelle: 'Portail Sortie', type: 'portail_sortie' as const },
-          ]
-          setPoints(fallback)
-          setSelectedPointId(1)
-        }
-      })
+    Promise.all([
+      agentApi.getPoints().catch(() => null),
+      agentApi.getConfig().catch(() => null),
+    ]).then(([ptsData, cfgData]) => {
+      if (ptsData && ptsData.length > 0) {
+        setPoints(ptsData)
+        localStorage.setItem('schoollogs_points_cache', JSON.stringify(ptsData))
+      } else if (!savedPoints) {
+        const fallback: PointControle[] = [
+          { id: 1, etablissement: 'École Primaire Leclerc', libelle: 'Portail Entrée', type: 'portail_entree' },
+          { id: 2, etablissement: 'École Primaire Leclerc', libelle: 'Portail Sortie', type: 'portail_sortie' },
+        ]
+        setPoints(fallback)
+      }
+
+      if (cfgData) {
+        setAgentConfig(cfgData)
+        localStorage.setItem(AGENT_CONFIG_CACHE_KEY, JSON.stringify(cfgData))
+      }
+    })
 
     return () => {
       window.removeEventListener('online', handleOnline)
@@ -84,6 +128,29 @@ export function AgentScanView() {
       }
     }
   }, [])
+
+  // Bascule automatique Entrée <-> Sortie selon les heures configurées par le responsable
+  useEffect(() => {
+    if (points.length === 0) return
+
+    const applyAutoSwitch = () => {
+      const targetType = getTargetPortalType(agentConfig)
+      setAutoModeType(targetType)
+      if (manualOverridePhase === targetType) {
+        return
+      }
+      const match = points.find((p) => p.type === targetType) || points[0]
+      if (match && match.id !== selectedPointId) {
+        setSelectedPointId(match.id)
+      } else if (!selectedPointId && match) {
+        setSelectedPointId(match.id)
+      }
+    }
+
+    applyAutoSwitch()
+    const timer = setInterval(applyAutoSwitch, 30000)
+    return () => clearInterval(timer)
+  }, [points, agentConfig, manualOverridePhase])
 
   useEffect(() => {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(pendingQueue))
@@ -150,7 +217,8 @@ export function AgentScanView() {
   }
 
   async function handleSync() {
-    if (pendingQueue.length === 0) return
+    const pendingItems = pendingQueue.filter((e) => e.statut === 'en_attente')
+    if (pendingItems.length === 0) return
     if (!online) {
       showToast('Réseau indisponible. Scans conservés localement.')
       return
@@ -158,10 +226,15 @@ export function AgentScanView() {
 
     setSyncing(true)
 
+    // Envoi chronologique strict (FIFO : du plus ancien au plus récent)
+    const sortedPending = [...pendingItems].sort(
+      (a, b) => new Date(a.heure_locale).getTime() - new Date(b.heure_locale).getTime()
+    )
+
     const payload = {
       appareil_id: 'terminal_portail_mobile',
       heure_appareil: new Date().toISOString(),
-      evenements: pendingQueue.map((e) => ({
+      evenements: sortedPending.map((e) => ({
         event_id: e.event_id,
         code: e.code,
         point_id: e.point_id,
@@ -217,12 +290,22 @@ export function AgentScanView() {
 
       {/* Sélection point de contrôle */}
       <section className="card p-4">
-        <label className="block text-[13px] font-medium text-[var(--text-2)] mb-2">
-          Point de contrôle actif
-        </label>
+        <div className="flex items-center justify-between mb-2">
+          <label className="block text-[13px] font-medium text-[var(--text-2)]">
+            Point de contrôle actif
+          </label>
+          {autoModeType && (
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--accent-tint)] text-[var(--accent)]">
+              Bascule auto ({agentConfig.heure_bascule_entree} – {agentConfig.heure_bascule_sortie})
+            </span>
+          )}
+        </div>
         <select
           value={selectedPointId || ''}
-          onChange={(e) => setSelectedPointId(Number(e.target.value))}
+          onChange={(e) => {
+            setSelectedPointId(Number(e.target.value))
+            setManualOverridePhase(autoModeType)
+          }}
           className="w-full h-11 rounded-[var(--radius)] border border-[var(--border)] bg-white px-3 text-[14px] font-medium text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
         >
           {points.map((p) => (
@@ -350,7 +433,9 @@ export function AgentScanView() {
                     {item.point_libelle} · {new Date(item.heure_locale).toLocaleTimeString()}
                   </p>
                   {item.motif && (
-                    <p className="text-[11px] text-[var(--danger)] mt-0.5">Motif : {item.motif}</p>
+                    <p className="text-[11px] text-[var(--danger)] mt-0.5">
+                      {MOTIF_LABELS[item.motif] || `Motif : ${item.motif}`}
+                    </p>
                   )}
                 </div>
                 <Pill

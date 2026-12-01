@@ -57,6 +57,7 @@ export const authApi = {
 // Service Agent
 export const agentApi = {
   getPoints: () => request<any[]>('/agent/points'),
+  getConfig: () => request<any>('/agent/config'),
   syncBatch: (payload: {
     appareil_id: string
     heure_appareil: string
@@ -73,8 +74,27 @@ export const responsableApi = {
   getEleves: (classe?: string) =>
     request<any[]>(`/responsable/eleves${classe ? `?classe=${encodeURIComponent(classe)}` : ''}`),
   getPoints: () => request<any[]>('/responsable/points'),
-  getPassages: (limit = 100) => request<any[]>(`/responsable/passages?limit=${limit}`),
-  getAnomalies: (limit = 100) => request<any[]>(`/responsable/anomalies?limit=${limit}`),
+  getPassages: (limit = 100, date?: string) =>
+    request<any[]>(`/responsable/passages?limit=${limit}${date ? `&date=${encodeURIComponent(date)}` : ''}`),
+  getAnomalies: (limit = 100, date?: string, etat?: string) => {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (date) params.set('date', date)
+    if (etat) params.set('etat', etat)
+    return request<any[]>(`/responsable/anomalies?${params.toString()}`)
+  },
+  resolveAnomalie: (id: number, commentaire: string) =>
+    request<any>(`/responsable/anomalies/${id}/resoudre`, {
+      method: 'POST',
+      body: JSON.stringify({ commentaire }),
+    }),
+  getExceptions: () => request<any[]>('/responsable/exceptions'),
+  createException: (payload: { date: string; type: string; eleve_id?: number | null; classe?: string | null }) =>
+    request<any>('/responsable/exceptions', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteException: (id: number) =>
+    request<any>(`/responsable/exceptions/${id}`, { method: 'DELETE' }),
   getSynthese: (classe: string, date: string) =>
     request<any>(`/responsable/synthese?classe=${encodeURIComponent(classe)}&date=${encodeURIComponent(date)}`),
   createOrReissueBadge: (eleveId: number) =>
